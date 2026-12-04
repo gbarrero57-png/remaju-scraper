@@ -73,4 +73,9 @@ async function closeBrowser () {
   }
 }
 
-module.exports = { getBrowser, newContext, closeBrowser }
+// Estado del browser SIN lanzarlo (apto para healthchecks periódicos).
+function isBrowserRunning () {
+  return !!(_browser && _browser.isConnected())
+}
+
+module.exports = { getBrowser, newContext, closeBrowser, isBrowserRunning }

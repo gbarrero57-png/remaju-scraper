@@ -4,7 +4,9 @@ const Database = require('better-sqlite3')
 const fs   = require('fs')
 const path = require('path')
 
-const DB_PATH     = process.env.DB_PATH || path.join(__dirname, '../../../data/remaju.db')
+// Por defecto: <raíz del proyecto>/data/remaju.db. En Docker se sobreescribe
+// con DB_PATH=/app/data/remaju.db para que coincida con el volumen montado.
+const DB_PATH     = process.env.DB_PATH || path.join(__dirname, '../../data/remaju.db')
 const SCHEMA_PATH = path.join(__dirname, 'schema.sql')
 
 function initDb () {

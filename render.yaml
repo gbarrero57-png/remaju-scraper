@@ -1,0 +1,50 @@
+# Blueprint de Render para REMAJU Scraper.
+# Requiere crear el servicio desde Render Dashboard → New → Blueprint y
+# seleccionar este repositorio. Las variables marcadas `sync: false` se
+# piden al desplegar y NO se guardan en el repo.
+services:
+  - type: web
+    name: remaju-scraper
+    runtime: docker
+    plan: starter
+    region: ohio
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "3001"
+      - key: DB_PATH
+        value: /app/data/remaju.db
+      - key: BROWSER_HEADLESS
+        value: "true"
+      - key: PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+        value: /usr/bin/chromium
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: ADMIN_TELEGRAM_TOKEN
+        sync: false
+      - key: ADMIN_TELEGRAM_CHAT_ID
+        sync: false
+      - key: PROXY_SERVER
+        sync: false
+      - key: PROXY_USERNAME
+        sync: false
+      - key: PROXY_PASSWORD
+        sync: false
+      - key: PAYMENT_PRICE_SOLES
+        value: "75"
+      - key: PAYMENT_YAPE
+        sync: false
+      - key: PAYMENT_PLIN
+        sync: false
+      - key: PAYMENT_ADMIN_NAME
+        sync: false
+    disk:
+      name: remaju-data
+      mountPath: /app/data
+      sizeGB: 1

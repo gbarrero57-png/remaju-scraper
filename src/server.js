@@ -6,7 +6,7 @@ const RemajuScraper  = require('./scrapers/remaju/index')
 const { getExchangeRate, convertToUsd } = require('./processors/currency')
 const { determineTier } = require('./processors/normalizer')
 const { getDb, initDb } = require('./database/init')
-const { closeBrowser } = require('./browser/manager')
+const { closeBrowser, isBrowserRunning } = require('./browser/manager')
 
 // Inicializar schema al arrancar
 initDb()
@@ -30,12 +30,11 @@ let isRunning = false
 let lastRun   = null
 
 // ── GET /health ────────────────────────────────────────
-app.get('/health', async (req, res) => {
-  const scraper = new RemajuScraper()
-  const browserOk = await scraper.checkHealth()
+// Ligero a propósito: no lanza Chromium (lo usa el healthcheck del hosting).
+app.get('/health', (req, res) => {
   res.json({
     status:      'ok',
-    browser:     browserOk ? 'ready' : 'not_started',
+    browser:     isBrowserRunning() ? 'ready' : 'not_started',
     is_running:  isRunning,
     last_run:    lastRun,
     uptime_ms:   process.uptime() * 1000
