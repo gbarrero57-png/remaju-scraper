@@ -7,6 +7,7 @@
 #   cd /opt/remaju-scraper && docker compose up -d --build
 # ─────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
 
 # 1. Docker + git
 apt-get update
@@ -37,6 +38,8 @@ iptables -I INPUT -p tcp --dport 443 -j ACCEPT || true
 if command -v netfilter-persistent >/dev/null 2>&1; then
   netfilter-persistent save || true
 else
+  echo "iptables-persistent iptables-persistent/autosave_v4 boolean true" | debconf-set-selections || true
+  echo "iptables-persistent iptables-persistent/autosave_v6 boolean true" | debconf-set-selections || true
   apt-get install -y iptables-persistent || true
   netfilter-persistent save || true
 fi
