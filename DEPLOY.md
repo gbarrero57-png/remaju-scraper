@@ -19,7 +19,49 @@ usar el nuevo despliegue hay que **regenerar**:
 Nunca vuelvas a pegar estos valores en el repo. Se configuran en el panel del
 proveedor (variables de entorno).
 
-## 1. Railway (recomendado)
+## 1. Oracle Cloud Always Free (opción gratuita)
+
+Es la única opción realmente gratuita para un proceso siempre encendido con
+Chromium + SQLite: **2 vCPU / 12 GB RAM / 200 GB** (ARM Ampere A1), sin caducidad.
+La tarjeta solo se usa para verificar identidad; no se cobra mientras te quedes
+en el Always Free.
+
+> La capacidad ARM gratis a veces aparece como *"out of host capacity"*. Si
+> pasa, prueba otro dominio de disponibilidad o reintenta más tarde. La cuenta
+> queda atada a la región que elijas al registrarte.
+
+1. Crea la cuenta en <https://oracle.com/cloud/free> y elige una región cercana
+   (por ejemplo, São Paulo o Santiago).
+2. **Compute → Instances → Create instance**:
+   - Imagen: **Ubuntu 22.04** o **24.04**
+   - Shape: **VM.Standard.A1.Flex** (2 OCPU, 12 GB) ← Always Free
+   - En **Advanced options → Cloud-init**, pega el contenido de
+     [`deploy/oracle-cloud-init.sh`](deploy/oracle-cloud-init.sh)
+3. Crea la instancia y conéctate por SSH:
+   ```bash
+   ssh ubuntu@<IP_PUBLICA>
+   ```
+4. Edita las variables:
+   ```bash
+   nano /opt/remaju-scraper/.env
+   # completa Supabase, Telegram, proxy y:
+   # DOMAIN=<IP_PUBLICA>.sslip.io
+   ```
+5. Levanta el stack (scraper + Caddy con HTTPS automático):
+   ```bash
+   cd /opt/remaju-scraper
+   docker compose up -d --build
+   docker compose logs -f scraper
+   ```
+6. Abre los puertos **80 y 443** también en la consola de Oracle
+   (**VCN → Security Lists → Default Security List → Add Ingress Rule**,
+   origen `0.0.0.0/0`).
+7. Verifica: `https://<DOMAIN>/health`.
+
+> `.sslip.io` resuelve `<IP>.sslip.io` a esa IP y Caddy obtiene el certificado
+> Let's Encrypt solo. Si tienes dominio propio, apunta un registro A a la IP.
+
+## 2. Railway (de pago, el más simple)
 
 1. Crea cuenta en <https://railway.com> y conecta el repo de GitHub
    `gbarrero57-png/remaju-scraper`.
@@ -32,7 +74,7 @@ proveedor (variables de entorno).
 5. En **Settings → Networking → Public Networking** genera el dominio.
 6. Verifica `https://<dominio>/health` → debe devolver `{"status":"ok",...}`.
 
-## 2. Render
+## 3. Render
 
 1. Crea cuenta en <https://render.com> y conecta el repo.
 2. **New → Blueprint** → selecciona el repo. Render lee `render.yaml`
@@ -43,18 +85,24 @@ proveedor (variables de entorno).
 > Nota: el plan `starter` es de pago. El plan free duerme el servicio y no
 > permite discos persistentes, así que no es apto para el bot ni para SQLite.
 
-## 3. VPS con Docker
+## 4. VPS con Docker (incluye docker-compose + HTTPS)
 
-En un VPS con Docker instalado:
+En un VPS con Docker instalado, la forma más simple (incluye HTTPS con Caddy):
 
 ```bash
 git clone https://github.com/gbarrero57-png/remaju-scraper.git
 cd remaju-scraper
 
-# Crear .env con los valores reales (ver .env.example)
 cp .env.example .env
-# editar .env ...
+# editar .env: secretos y DOMAIN=<IP>.sslip.io o tu dominio
 
+docker compose up -d --build
+docker compose logs -f scraper
+```
+
+Sin Caddy (solo el scraper, para ponerlo detrás de tu propio proxy):
+
+```bash
 docker build -t remaju-scraper .
 docker run -d --name remaju-scraper --restart unless-stopped \
   --env-file .env \
@@ -63,9 +111,10 @@ docker run -d --name remaju-scraper --restart unless-stopped \
   remaju-scraper
 ```
 
-Para exponerlo con HTTPS, ponerlo detrás de Caddy/Nginx/Traefik o EasyPanel.
+Si usas Oracle Cloud, recuerda abrir **80/443** en la Security List del VCN
+además del firewall del sistema.
 
-## 4. Conectar el dashboard (Vercel)
+## 5. Conectar el dashboard (Vercel)
 
 Una vez tengas la URL pública del scraper:
 
@@ -74,7 +123,7 @@ Una vez tengas la URL pública del scraper:
 3. Redeploy del dashboard.
 4. Prueba: inicia sesión y abre **Para ti** / **Explorar todo**.
 
-## 5. Primer scrape
+## 6. Primer scrape
 
 El scraper no scrapea solo al arrancar; el bot tiene los comandos para
 dispararlo, o puedes hacerlo por HTTP:

@@ -1,0 +1,8 @@
+# HTTPS automático con Let's Encrypt.
+# DOMAIN se define en .env, por ejemplo:
+#   DOMAIN=140.238.1.2.sslip.io      (usa sslip.io si no tienes dominio)
+#   DOMAIN=scraper.tudominio.com
+{$DOMAIN} {
+	encode gzip
+	reverse_proxy scraper:3001
+}
