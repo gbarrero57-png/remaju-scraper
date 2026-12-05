@@ -1,0 +1,78 @@
+# Despliegue en AWS (EC2 + Docker + Caddy)
+
+Despliegue productivo actual del scraper. Reemplaza al VPS anterior.
+
+## Recursos
+
+| Recurso | Valor |
+|---|---|
+| Cuenta / perfil AWS | `265222804604` · perfil CLI `remaju` |
+| Región | `us-east-2` (Ohio) — obligatoria en la nueva experiencia AWS |
+| Instancia | `i-0244c90082144e5c4` · `t4g.small` (2 vCPU ARM, 2 GB) · Ubuntu 24.04 LTS ARM64 |
+| Zona | `us-east-2a` · subred `subnet-0d33ee7bd8afad279` (VPC default `vpc-0820b641b181d7886`) |
+| IP fija | Elastic IP `13.184.51.99` (`eipalloc-0916c6f4e935763fc`) |
+| Dominio | `13.184.51.99.sslip.io` (HTTPS automático vía Let's Encrypt) |
+| Disco | 16 GB gp3 cifrado, `DeleteOnTermination=false` |
+| Security Group | `sg-0acf5ca3a530ef66b` — 80/443 abiertos, 22 solo IP del admin |
+| Key pair | `remaju-scraper-key` (privada local en `~/.ssh/remaju-scraper`) |
+| Swap | 2 GB (`/swapfile`) para Chromium |
+| Directorio app | `/opt/remaju-scraper` (clone del repo + `.env` modo 600) |
+| Volumen de datos | Docker `remaju-scraper_remaju-data` → `/app/data` (SQLite) |
+
+Costo estimado: **≈ $17.2/mes** (instancia ~$12.26 + EBS ~$1.28 + IPv4 ~$3.65).
+Los $100 de crédito del plan FREE alcanzan ~5.8 meses.
+
+## Operación
+
+```bash
+# estado
+ssh -i ~/.ssh/remaju-scraper ubuntu@13.184.51.99 'cd /opt/remaju-scraper && docker compose ps'
+
+# logs
+ssh -i ~/.ssh/remaju-scraper ubuntu@13.184.51.99 'cd /opt/remaju-scraper && docker compose logs -f --tail=100 scraper'
+
+# actualizar código
+ssh -i ~/.ssh/remaju-scraper ubuntu@13.184.51.99 \
+  'cd /opt/remaju-scraper && git pull && docker compose up -d --build'
+
+# reiniciar
+ssh -i ~/.ssh/remaju-scraper ubuntu@13.184.51.99 'cd /opt/remaju-scraper && docker compose restart'
+
+# salud
+curl https://13.184.51.99.sslip.io/health
+```
+
+### Cron de scraping
+
+`/usr/local/bin/remaju-scrape-cron.sh`, ejecutado por cron de root todos los días a las
+11:17 UTC (06:17 America/Lima) con `POST /scrape {"mode":"delta"}`.
+Log: `/var/log/remaju-scrape-cron.log`.
+
+```bash
+sudo crontab -e          # ajustar horario
+sudo crontab -l          # ver actual
+```
+
+### Backup de SQLite
+
+```bash
+ssh -i ~/.ssh/remaju-scraper ubuntu@13.184.51.99 \
+  'cd /opt/remaju-scraper && docker compose exec -T scraper \
+     node -e "const D=require(\"better-sqlite3\");const d=new D(process.env.DB_PATH);d.backup(\"/app/data/backup.db\").then(()=>console.log(\"ok\"))"'
+# luego copiar con scp
+```
+
+## Variables de entorno
+
+`.env` en el servidor (no se versiona). Obligatorias: `SUPABASE_URL`,
+`SUPABASE_SERVICE_KEY`, `ADMIN_TELEGRAM_TOKEN`, `ADMIN_TELEGRAM_CHAT_ID`, `DOMAIN`.
+`PROXY_*` es opcional: sin ellas el scraper sale directo y hoy funciona desde AWS.
+
+## Pendiente / mantenimiento
+
+- Rotar credenciales que estuvieron expuestas: `service_role` de Supabase,
+  token del bot de Telegram y credenciales de IPRoyal.
+- Al agotarse el crédito (o el 2027-06-04) migrar a Oracle Cloud Always Free
+  usando `deploy/oracle-cloud-init.sh`, o pasar a plan pagado.
+- La instancia tiene `DisableApiTermination=true`: hay que desactivarlo antes de
+  terminar la instancia. El volumen EBS no se borra al terminar.
