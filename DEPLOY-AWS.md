@@ -81,6 +81,25 @@ ssh -i ~/.ssh/remaju-scraper ubuntu@13.184.51.99 \
 `ADMIN_TELEGRAM_TOKEN`, `ADMIN_TELEGRAM_CHAT_ID`, `DOMAIN`.
 `PROXY_*` es opcional: sin ellas el scraper sale directo (hoy Radware bloquea la IP de AWS).
 
+### Variables en Vercel (dashboard)
+
+Proyecto `remaju-dashboard` (team `redsolucionestis-projects`), entorno Production:
+
+| Variable | Valor |
+|---|---|
+| `DATABASE_URL` | `postgres://remaju_app:<password>@13.184.51.99.sslip.io:5432/remaju?sslmode=require` |
+| `PG_SSL_CA` | PEM del cert `secrets/server.crt` con saltos de línea escapados como `\n` (validación estricta) |
+| `AUTH_JWT_SECRET` | HS256, mínimo 32 caracteres (el mismo del `.env` del servidor) |
+| `SCRAPER_URL` | `https://13.184.51.99.sslip.io` |
+| `VAPID_*`, `TELEGRAM_*`, `ADMIN_TELEGRAM_*`, `DISPATCH_SECRET` | ya existentes |
+
+Notas:
+- El código de `src/lib/db.ts` quita `sslmode` de la URL antes de pasarla a `pg` y decide el TLS él mismo
+  (`PG_SSL_CA` → `rejectUnauthorized: true`; sin CA → `rejectUnauthorized: false`).
+- El puerto 5432 está abierto en el Security Group porque Vercel usa IPs de salida dinámicas. La defensa es
+  contraseña aleatoria + TLS + rol `remaju_app` sin DDL.
+- Vercel bloquea deploys cuyo commit no tiene un autor vinculado a GitHub. Usar `Gabriel <gbarrero57@gmail.com>`.
+
 ## Pendiente / mantenimiento
 
 - Rotar credenciales que estuvieron expuestas: token del bot de Telegram y
