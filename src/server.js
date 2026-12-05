@@ -7,6 +7,7 @@ const { getExchangeRate, convertToUsd } = require('./processors/currency')
 const { determineTier } = require('./processors/normalizer')
 const { getDb, initDb } = require('./database/init')
 const { closeBrowser, isBrowserRunning } = require('./browser/manager')
+const { dispatchAlerts, notifyAdminRun } = require('./alerts/dispatch')
 
 // Inicializar schema al arrancar
 initDb()
@@ -429,6 +430,7 @@ async function runScraping (runId, source, filters, mode) {
     let newCount     = 0
     let updatedCount = 0
     let qualifying   = 0
+    const newAuctions = []
     const MAX_PRICE  = filters.max_price_usd || 90000
 
     const db4 = getDb()
@@ -467,7 +469,10 @@ async function runScraping (runId, source, filters, mode) {
           )
         `).run(record)
         newCount++
-        if (record.price_usd && record.price_usd <= MAX_PRICE) qualifying++
+        if (record.price_usd && record.price_usd <= MAX_PRICE) {
+          qualifying++
+          newAuctions.push(record)
+        }
       } else {
         // Actualizar last_seen y precio si cambió
         if (Math.abs((existing.price_usd || 0) - (record.price_usd || 0)) > 100) {
@@ -510,10 +515,27 @@ async function runScraping (runId, source, filters, mode) {
     lastRun = { runId, completedAt: new Date().toISOString(), newRecords: newCount, qualifying }
     logger.info('Run completado', { runId, newCount, updatedCount, qualifying, durationMs })
 
-    // 6. Notificar a n8n si hay callback configurado
-    if (process.env.N8N_CALLBACK_URL && (newCount > 0 || updatedCount > 0)) {
-      await notifyN8n(runId, newCount, qualifying)
+    // 6. Alertas (usuarios apagados por defecto) y resumen al admin
+    let dispatch = { alertsSent: 0, usersNotified: 0 }
+    try {
+      dispatch = await dispatchAlerts(newAuctions, { runId })
+    } catch (err) {
+      logger.warn('Error despachando alertas', { runId, error: err.message })
     }
+
+    await notifyAdminRun({
+      status: 'success',
+      runId,
+      stats: {
+        pagesScraped:   result.pagesScraped,
+        recordsFound:   result.recordsFound,
+        newRecords:     newCount,
+        updatedRecords: updatedCount,
+        qualifying,
+        durationMs,
+      },
+      dispatch,
+    })
 
   } catch (err) {
     logger.error('Error en run de scraping', { runId, error: err.message, stack: err.stack })
@@ -524,18 +546,11 @@ async function runScraping (runId, source, filters, mode) {
       WHERE id = ?
     `).run(err.message, new Date().toISOString(), runId)
     db6.close()
+
+    await notifyAdminRun({ status: 'failed', runId, error: err.message })
+      .catch(e => logger.warn('No se pudo avisar al admin del fallo', { error: e.message }))
   } finally {
     isRunning = false
-  }
-}
-
-async function notifyN8n (runId, newRecords, qualifying) {
-  try {
-    const axios = require('axios')
-    await axios.post(process.env.N8N_CALLBACK_URL, { run_id: runId, new_records: newRecords, qualifying }, { timeout: 5000 })
-    logger.info('n8n notificado', { runId, newRecords, qualifying })
-  } catch (err) {
-    logger.warn('Error notificando a n8n', { error: err.message })
   }
 }
 
