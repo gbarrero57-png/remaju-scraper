@@ -12,6 +12,7 @@ async function navigateAndScrape (page, filters = {}, knownIds = new Set()) {
   } = filters
 
   const allRecords = []
+  const seenIds    = new Set()
   let pagesScraped = 0
 
   logger.info('Navegando a REMAJU...', { url: REMAJU_URL })
@@ -49,16 +50,28 @@ async function navigateAndScrape (page, filters = {}, knownIds = new Set()) {
 
     pagesScraped++
 
+    let newOnPage = 0
     for (const record of pageRecords) {
       if (deltaMode && knownIds.has(record.external_id)) {
         logger.info('Modo delta: remate ya conocido, deteniendo', { id: record.external_id })
         stopEarly = true
         break
       }
+      // Evitar duplicados dentro de la misma corrida (el paginador puede repetir página)
+      if (seenIds.has(record.external_id)) continue
+      seenIds.add(record.external_id)
       allRecords.push(record)
+      newOnPage++
     }
 
     if (stopEarly) break
+
+    // Si la página no aportó ningún registro nuevo, el paginador está devolviendo
+    // la misma página: cortar para no recorrer cientos de páginas idénticas.
+    if (newOnPage === 0) {
+      logger.warn('Página sin registros nuevos (paginador repetido), deteniendo', { page: currentPage })
+      break
+    }
 
     const hasNext = await hasNextPage(page)
     if (!hasNext) {
