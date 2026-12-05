@@ -11,8 +11,8 @@
     "test-scraper": "node src/scrapers/remaju/test.js"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.105.4",
     "better-sqlite3": "^9.6.0",
+    "pg": "^8.13.1",
     "proxy-chain": "^2.5.9",
     "socks": "^2.8.3",
     "socks-proxy-agent": "^8.0.4",

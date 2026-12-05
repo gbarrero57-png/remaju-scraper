@@ -1,6 +1,6 @@
 const crypto = require('crypto')
 const { Telegraf, Markup } = require('telegraf')
-const { createClient } = require('@supabase/supabase-js')
+const { q, q1, upsertFiltros } = require('./db')
 const logger = require('../utils/logger')
 
 const BOT_TOKEN   = process.env.ADMIN_TELEGRAM_TOKEN
@@ -12,60 +12,45 @@ const PLIN_NUM    = process.env.PAYMENT_PLIN          || '—'
 const ADMIN_NAME  = process.env.PAYMENT_ADMIN_NAME    || 'Gabriel Barrero'
 const WEB_DASHBOARD_URL = process.env.WEB_DASHBOARD_URL || 'https://remaju-dashboard.vercel.app'
 
-let supabase = null
-
 // Estado temporal en memoria para inputs personalizados
 const awaitingInput = new Map()  // telegram_id → 'precio'
-
-function getSupabase () {
-  if (!supabase) {
-    supabase = createClient(
-      process.env.SUPABASE_URL,
-      process.env.SUPABASE_SERVICE_KEY,
-      { auth: { persistSession: false } }
-    )
-  }
-  return supabase
-}
 
 // Busca un usuario existente por telegram_id — YA NO auto-crea cuentas.
 // La cuenta se crea en la web (registro abierto); Telegram solo se conecta
 // a una cuenta que ya existe, vía el flujo de /start <token>.
 async function getUserByTelegramId (telegramId) {
-  const sb = getSupabase()
-  const { data } = await sb.from('remaju_users').select('*').eq('telegram_id', telegramId).single()
-  return data || null
+  return q1('select * from remaju_users where telegram_id = $1', [telegramId])
 }
 
 // Vincula un telegram_id a una cuenta web existente usando el token de un
 // solo uso generado desde el dashboard (POST /api/telegram/connect).
 async function connectTelegramWithToken (rawToken, telegramUser) {
-  const sb = getSupabase()
   const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex')
 
-  const { data: tokenRow } = await sb
-    .from('remaju_web_tokens')
-    .select('id, user_id, expires_at, used_at, purpose')
-    .eq('token_hash', tokenHash)
-    .eq('purpose', 'connect_telegram')
-    .single()
+  const tokenRow = await q1(
+    `select id, user_id, expires_at, used_at, purpose
+     from remaju_web_tokens
+     where token_hash = $1 and purpose = $2`,
+    [tokenHash, 'connect_telegram']
+  )
 
   if (!tokenRow || tokenRow.used_at || new Date(tokenRow.expires_at) < new Date()) {
     return { ok: false, reason: 'invalid' }
   }
 
   const { id, username, first_name, last_name } = telegramUser
-  const { data: updated, error } = await sb
-    .from('remaju_users')
-    .update({ telegram_id: id, telegram_username: username || null, first_name: first_name || 'Usuario', last_name: last_name || null })
-    .eq('id', tokenRow.user_id)
-    .is('telegram_id', null) // no pisar una cuenta que ya tenía Telegram vinculado
-    .select()
-    .single()
+  const updated = await q1(
+    `update remaju_users
+     set telegram_id = $1, telegram_username = $2, first_name = $3,
+         last_name = $4, updated_at = now()
+     where id = $5 and telegram_id is null
+     returning *`,
+    [id, username || null, first_name || 'Usuario', last_name || null, tokenRow.user_id]
+  )
 
-  if (error || !updated) return { ok: false, reason: 'already_linked' }
+  if (!updated) return { ok: false, reason: 'already_linked' }
 
-  await sb.from('remaju_web_tokens').update({ used_at: new Date().toISOString() }).eq('id', tokenRow.id)
+  await q('update remaju_web_tokens set used_at = now() where id = $1', [tokenRow.id])
   return { ok: true, user: updated }
 }
 
@@ -113,8 +98,8 @@ function createBot () {
     logger.warn('ADMIN_TELEGRAM_TOKEN no configurado — bot SaaS deshabilitado')
     return null
   }
-  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_KEY) {
-    logger.warn('SUPABASE_URL/SERVICE_KEY no configurados — bot SaaS deshabilitado')
+  if (!process.env.DATABASE_URL) {
+    logger.warn('DATABASE_URL no configurada — bot SaaS deshabilitado')
     return null
   }
 
@@ -178,19 +163,13 @@ function createBot () {
   // ── /estado ──────────────────────────────────────────────────────────────
   bot.command('estado', async (ctx) => {
     try {
-      const sb = getSupabase()
-      const { data: user } = await sb
-        .from('remaju_users')
-        .select('*, remaju_filters(*)')
-        .eq('telegram_id', ctx.from.id)
-        .single()
+      const user = await q1('select * from remaju_users where telegram_id = $1', [ctx.from.id])
 
       if (!user) {
         return ctx.reply('No estás registrado. Usa /start para comenzar.')
       }
 
-      const rawF = user.remaju_filters
-      const f = rawF ? (Array.isArray(rawF) ? rawF[0] : rawF) : null
+      const f = await q1('select * from remaju_filters where user_id = $1', [user.id])
       const filterInfo = f
         ? `💰 Precio: <b>$${(f.min_price_usd || 0).toLocaleString()} – $${(f.max_price_usd || 90000).toLocaleString()} USD</b>\n` +
           `🏠 Tipos: ${(f.property_types || []).join(', ')}\n` +
@@ -297,10 +276,9 @@ function createBot () {
   }
 
   async function showFiltrosMenu (ctx) {
-    const sb = getSupabase()
-    const { data: user } = await sb.from('remaju_users').select('id').eq('telegram_id', ctx.from.id).single()
+    const user = await q1('select id from remaju_users where telegram_id = $1', [ctx.from.id])
     if (!user) return ctx.reply('Usa /start primero.')
-    const { data: f } = await sb.from('remaju_filters').select('*').eq('user_id', user.id).single()
+    const f = await q1('select * from remaju_filters where user_id = $1', [user.id])
     const maxPrice   = f?.max_price_usd  || 90000
     const types      = f?.property_types || ['casa','departamento','terreno','local','otro']
     const tiers      = f?.tiers          || ['super_ganga','muy_bueno','bueno','aceptable']
@@ -359,11 +337,10 @@ function createBot () {
 
   // ── /filtros — menú principal de configuración ──────────────────────────
   bot.command('filtros', async (ctx) => {
-    const sb = getSupabase()
-    const { data: user } = await sb.from('remaju_users').select('id').eq('telegram_id', ctx.from.id).single()
+    const user = await q1('select id from remaju_users where telegram_id = $1', [ctx.from.id])
     if (!user) return ctx.reply('Usa /start primero para registrarte.')
 
-    const { data: f } = await sb.from('remaju_filters').select('*').eq('user_id', user.id).single()
+    const f = await q1('select * from remaju_filters where user_id = $1', [user.id])
 
     const maxPrice     = f?.max_price_usd   || 90000
     const types        = f?.property_types  || ['casa','departamento','terreno','local','otro']
@@ -440,11 +417,10 @@ function createBot () {
   })
 
   async function savePrecio (ctx, maxPrice) {
-    const sb = getSupabase()
-    const { data: user } = await sb.from('remaju_users').select('id').eq('telegram_id', ctx.from.id).single()
+    const user = await q1('select id from remaju_users where telegram_id = $1', [ctx.from.id])
     if (!user) return ctx.answerCbQuery ? ctx.answerCbQuery('No registrado') : null
 
-    await sb.from('remaju_filters').upsert({ user_id: user.id, max_price_usd: maxPrice }, { onConflict: 'user_id' })
+    await upsertFiltros(user.id, { max_price_usd: maxPrice })
 
     const label = maxPrice >= 1000000 ? '$1,000,000' : `$${maxPrice.toLocaleString('es-PE')}`
     const text  = `✅ <b>Precio máximo guardado:</b> ${label} USD\n\n¿Qué más quieres cambiar?`
@@ -467,9 +443,8 @@ function createBot () {
   // TIPO DE PROPIEDAD
   bot.action('filt:tipo', async (ctx) => {
     await ctx.answerCbQuery()
-    const sb = getSupabase()
-    const { data: user } = await sb.from('remaju_users').select('id').eq('telegram_id', ctx.from.id).single()
-    const { data: f }    = await sb.from('remaju_filters').select('property_types').eq('user_id', user?.id).single()
+    const user = await q1('select id from remaju_users where telegram_id = $1', [ctx.from.id])
+    const f = user ? await q1('select * from remaju_filters where user_id = $1', [user.id]) : null
     const sel = f?.property_types || ['casa','departamento','terreno','local','otro']
 
     const options = [
@@ -498,11 +473,10 @@ function createBot () {
     await ctx.answerCbQuery()
     const tipo = ctx.match[1]
     try {
-      const sb   = getSupabase()
-      const { data: user } = await sb.from('remaju_users').select('id').eq('telegram_id', ctx.from.id).single()
+      const user = await q1('select id from remaju_users where telegram_id = $1', [ctx.from.id])
       if (!user) return
 
-      const { data: f } = await sb.from('remaju_filters').select('property_types').eq('user_id', user.id).single()
+      const f = await q1('select * from remaju_filters where user_id = $1', [user.id])
       let types = f?.property_types || ['casa','departamento','terreno','local','otro']
 
       if (types.includes(tipo)) {
@@ -512,8 +486,9 @@ function createBot () {
         types = [...types, tipo]
       }
 
-      const { error: upsertErr } = await sb.from('remaju_filters').upsert({ user_id: user.id, property_types: types }, { onConflict: 'user_id' })
-      if (upsertErr) {
+      try {
+        await upsertFiltros(user.id, { property_types: types })
+      } catch (upsertErr) {
         logger.error('Error guardando tipo', { error: upsertErr.message })
         return ctx.answerCbQuery('❌ Error guardando. Intenta de nuevo.')
       }
@@ -543,9 +518,8 @@ function createBot () {
   // TIERS
   bot.action('filt:tiers', async (ctx) => {
     await ctx.answerCbQuery()
-    const sb = getSupabase()
-    const { data: user } = await sb.from('remaju_users').select('id').eq('telegram_id', ctx.from.id).single()
-    const { data: f }    = await sb.from('remaju_filters').select('tiers').eq('user_id', user?.id).single()
+    const user = await q1('select id from remaju_users where telegram_id = $1', [ctx.from.id])
+    const f = user ? await q1('select * from remaju_filters where user_id = $1', [user.id]) : null
     const sel = f?.tiers || ['super_ganga','muy_bueno','bueno','aceptable']
 
     const options = [
@@ -569,11 +543,10 @@ function createBot () {
     await ctx.answerCbQuery()
     const tier = ctx.match[1]
     try {
-      const sb   = getSupabase()
-      const { data: user } = await sb.from('remaju_users').select('id').eq('telegram_id', ctx.from.id).single()
+      const user = await q1('select id from remaju_users where telegram_id = $1', [ctx.from.id])
       if (!user) return
 
-      const { data: f } = await sb.from('remaju_filters').select('tiers').eq('user_id', user.id).single()
+      const f = await q1('select * from remaju_filters where user_id = $1', [user.id])
       let tiers = f?.tiers || ['super_ganga','muy_bueno','bueno','aceptable']
 
       if (tiers.includes(tier)) {
@@ -583,8 +556,9 @@ function createBot () {
         tiers = [...tiers, tier]
       }
 
-      const { error: upsertErr } = await sb.from('remaju_filters').upsert({ user_id: user.id, tiers }, { onConflict: 'user_id' })
-      if (upsertErr) {
+      try {
+        await upsertFiltros(user.id, { tiers })
+      } catch (upsertErr) {
         logger.error('Error guardando tiers', { error: upsertErr.message })
         return ctx.answerCbQuery('❌ Error guardando. Intenta de nuevo.')
       }
@@ -707,9 +681,8 @@ function createBot () {
   // ── Handler: pantalla inicial distritos (Lima rápido) ────────────────────
   bot.action('filt:distritos', async (ctx) => {
     await ctx.answerCbQuery()
-    const sb = getSupabase()
-    const { data: user } = await sb.from('remaju_users').select('id').eq('telegram_id', ctx.from.id).single()
-    const { data: f }    = await sb.from('remaju_filters').select('districts').eq('user_id', user?.id).single()
+    const user = await q1('select id from remaju_users where telegram_id = $1', [ctx.from.id])
+    const f = user ? await q1('select * from remaju_filters where user_id = $1', [user.id]) : null
     const sel = f?.districts || []
 
     await ctx.editMessageText(
@@ -723,9 +696,8 @@ function createBot () {
   // ── Handler: lista de todas las regiones ─────────────────────────────────
   bot.action('filt:regiones', async (ctx) => {
     await ctx.answerCbQuery()
-    const sb = getSupabase()
-    const { data: user } = await sb.from('remaju_users').select('id').eq('telegram_id', ctx.from.id).single()
-    const { data: f }    = await sb.from('remaju_filters').select('districts').eq('user_id', user?.id).single()
+    const user = await q1('select id from remaju_users where telegram_id = $1', [ctx.from.id])
+    const f = user ? await q1('select * from remaju_filters where user_id = $1', [user.id]) : null
     const sel = f?.districts || []
 
     await ctx.editMessageText(
@@ -742,9 +714,8 @@ function createBot () {
     const regionKey = ctx.match[1]
     if (!PERU_REGIONES[regionKey]) return
 
-    const sb = getSupabase()
-    const { data: user } = await sb.from('remaju_users').select('id').eq('telegram_id', ctx.from.id).single()
-    const { data: f }    = await sb.from('remaju_filters').select('districts').eq('user_id', user?.id).single()
+    const user = await q1('select id from remaju_users where telegram_id = $1', [ctx.from.id])
+    const f = user ? await q1('select * from remaju_filters where user_id = $1', [user.id]) : null
     const sel = f?.districts || []
 
     const region = PERU_REGIONES[regionKey]
@@ -761,11 +732,10 @@ function createBot () {
     await ctx.answerCbQuery()
     const distrito = ctx.match[1]
     try {
-      const sb = getSupabase()
-      const { data: user } = await sb.from('remaju_users').select('id').eq('telegram_id', ctx.from.id).single()
+      const user = await q1('select id from remaju_users where telegram_id = $1', [ctx.from.id])
       if (!user) return
 
-      const { data: f } = await sb.from('remaju_filters').select('districts').eq('user_id', user.id).single()
+      const f = await q1('select * from remaju_filters where user_id = $1', [user.id])
       let districts = f?.districts || []
 
       if (distrito === 'todos') {
@@ -776,8 +746,9 @@ function createBot () {
         districts = [...districts, distrito]
       }
 
-      const { error: upsertErr } = await sb.from('remaju_filters').upsert({ user_id: user.id, districts }, { onConflict: 'user_id' })
-      if (upsertErr) {
+      try {
+        await upsertFiltros(user.id, { districts })
+      } catch (upsertErr) {
         logger.error('Error guardando distritos', { error: upsertErr.message })
         return ctx.answerCbQuery('❌ Error guardando. Intenta de nuevo.')
       }
@@ -803,11 +774,10 @@ function createBot () {
     if (!PERU_REGIONES[regionKey]) return
 
     try {
-      const sb = getSupabase()
-      const { data: user } = await sb.from('remaju_users').select('id').eq('telegram_id', ctx.from.id).single()
+      const user = await q1('select id from remaju_users where telegram_id = $1', [ctx.from.id])
       if (!user) return
 
-      const { data: f } = await sb.from('remaju_filters').select('districts').eq('user_id', user.id).single()
+      const f = await q1('select * from remaju_filters where user_id = $1', [user.id])
       let districts = f?.districts || []
 
       if (distrito === '__todos__') {
@@ -818,8 +788,9 @@ function createBot () {
         districts = [...districts, distrito]
       }
 
-      const { error: upsertErr } = await sb.from('remaju_filters').upsert({ user_id: user.id, districts }, { onConflict: 'user_id' })
-      if (upsertErr) {
+      try {
+        await upsertFiltros(user.id, { districts })
+      } catch (upsertErr) {
         logger.error('Error guardando distritos región', { error: upsertErr.message })
         return ctx.answerCbQuery('❌ Error guardando. Intenta de nuevo.')
       }
@@ -841,9 +812,8 @@ function createBot () {
   // MENÚ PRINCIPAL (volver)
   bot.action('filt:menu', async (ctx) => {
     await ctx.answerCbQuery()
-    const sb = getSupabase()
-    const { data: user } = await sb.from('remaju_users').select('id').eq('telegram_id', ctx.from.id).single()
-    const { data: f }    = await sb.from('remaju_filters').select('*').eq('user_id', user?.id).single()
+    const user = await q1('select id from remaju_users where telegram_id = $1', [ctx.from.id])
+    const f = user ? await q1('select * from remaju_filters where user_id = $1', [user.id]) : null
 
     const maxPrice      = f?.max_price_usd  || 90000
     const types         = f?.property_types || ['casa','departamento','terreno','local','otro']
@@ -882,17 +852,11 @@ function createBot () {
   // ── ver:estado — estado inline desde cualquier mensaje ──────────────────
   bot.action('ver:estado', async (ctx) => {
     await ctx.answerCbQuery()
-    const sb = getSupabase()
-    const { data: user } = await sb
-      .from('remaju_users')
-      .select('*, remaju_filters(*)')
-      .eq('telegram_id', ctx.from.id)
-      .single()
+    const user = await q1('select * from remaju_users where telegram_id = $1', [ctx.from.id])
 
     if (!user) return ctx.answerCbQuery('Usa /start primero')
 
-    const rawF = user.remaju_filters
-    const f = rawF ? (Array.isArray(rawF) ? rawF[0] : rawF) : null
+    const f = await q1('select * from remaju_filters where user_id = $1', [user.id])
     const filterInfo = f
       ? `💰 Precio: <b>$${(f.min_price_usd || 0).toLocaleString()} – $${(f.max_price_usd || 90000).toLocaleString()} USD</b>\n` +
         `🏠 Tipos: ${(f.property_types || []).join(', ')}\n` +
@@ -990,18 +954,18 @@ function createBot () {
     await ctx.answerCbQuery('Activando...')
 
     const targetTelegramId = parseInt(ctx.match[1])
-    const sb   = getSupabase()
     const ends = new Date()
     ends.setDate(ends.getDate() + 30)
 
-    const { data: user, error } = await sb
-      .from('remaju_users')
-      .update({ subscription_status: 'active', subscription_ends_at: ends.toISOString(), active: true })
-      .eq('telegram_id', targetTelegramId)
-      .select()
-      .single()
+    const user = await q1(
+      `update remaju_users
+       set subscription_status = 'active', subscription_ends_at = $1, active = true, updated_at = now()
+       where telegram_id = $2
+       returning *`,
+      [ends.toISOString(), targetTelegramId]
+    )
 
-    if (error || !user) {
+    if (!user) {
       return ctx.editMessageText('❌ Usuario no encontrado.', { parse_mode: 'HTML' })
     }
 
@@ -1041,22 +1005,18 @@ function createBot () {
     if (!targetId) return ctx.reply('Uso: /activar <telegram_id> [días]')
 
     try {
-      const sb  = getSupabase()
       const ends = new Date()
       ends.setDate(ends.getDate() + days)
 
-      const { data: user, error } = await sb
-        .from('remaju_users')
-        .update({
-          subscription_status:  'active',
-          subscription_ends_at: ends.toISOString(),
-          active: true
-        })
-        .eq('telegram_id', targetId)
-        .select()
-        .single()
+      const user = await q1(
+        `update remaju_users
+         set subscription_status = 'active', subscription_ends_at = $1, active = true, updated_at = now()
+         where telegram_id = $2
+         returning *`,
+        [ends.toISOString(), targetId]
+      )
 
-      if (error || !user) return ctx.reply(`❌ Usuario ${targetId} no encontrado`)
+      if (!user) return ctx.reply(`❌ Usuario ${targetId} no encontrado`)
 
       // Notificar al usuario
       await bot.telegram.sendMessage(
@@ -1097,18 +1057,18 @@ function createBot () {
     if (!targetId) return ctx.reply('Uso: /activar_web <id> [días]')
 
     try {
-      const sb  = getSupabase()
       const ends = new Date()
       ends.setDate(ends.getDate() + days)
 
-      const { data: user, error } = await sb
-        .from('remaju_users')
-        .update({ subscription_status: 'active', subscription_ends_at: ends.toISOString(), active: true })
-        .eq('id', targetId)
-        .select()
-        .single()
+      const user = await q1(
+        `update remaju_users
+         set subscription_status = 'active', subscription_ends_at = $1, active = true, updated_at = now()
+         where id = $2
+         returning *`,
+        [ends.toISOString(), targetId]
+      )
 
-      if (error || !user) return ctx.reply(`❌ Usuario ${targetId} no encontrado`)
+      if (!user) return ctx.reply(`❌ Usuario ${targetId} no encontrado`)
 
       if (user.telegram_id) {
         await bot.telegram.sendMessage(
@@ -1140,13 +1100,13 @@ function createBot () {
     const targetId = parseInt(args[1])
     if (!targetId) return ctx.reply('Uso: /desactivar <telegram_id>')
 
-    const sb = getSupabase()
-    const { data: user } = await sb
-      .from('remaju_users')
-      .update({ subscription_status: 'cancelled', active: false })
-      .eq('telegram_id', targetId)
-      .select()
-      .single()
+    const user = await q1(
+      `update remaju_users
+       set subscription_status = 'cancelled', active = false, updated_at = now()
+       where telegram_id = $1
+       returning *`,
+      [targetId]
+    )
 
     if (!user) return ctx.reply(`❌ Usuario ${targetId} no encontrado`)
     await ctx.reply(`✅ Usuario ${user.first_name} (${targetId}) desactivado`)
@@ -1156,14 +1116,15 @@ function createBot () {
   bot.command('usuarios', async (ctx) => {
     if (ctx.from.id !== ADMIN_ID) return
 
-    const sb = getSupabase()
-    const { data: users } = await sb
-      .from('remaju_users')
-      .select('telegram_id, first_name, telegram_username, subscription_status, trial_ends_at, subscription_ends_at, created_at')
-      .order('created_at', { ascending: false })
-      .limit(25)
+    const users = await q(
+      `select telegram_id, first_name, telegram_username, subscription_status,
+              trial_ends_at, subscription_ends_at, created_at
+       from remaju_users
+       order by created_at desc
+       limit 25`
+    )
 
-    if (!users?.length) return ctx.reply('Sin usuarios registrados aún.')
+    if (!users.length) return ctx.reply('Sin usuarios registrados aún.')
 
     const lines = users.map(u => {
       const now  = new Date()
@@ -1187,11 +1148,10 @@ function createBot () {
   bot.command('stats', async (ctx) => {
     if (ctx.from.id !== ADMIN_ID) return
 
-    const sb = getSupabase()
-    const { data: users } = await sb.from('remaju_users').select('subscription_status, trial_ends_at, subscription_ends_at')
+    const users = await q('select subscription_status, trial_ends_at, subscription_ends_at from remaju_users')
 
     const now    = new Date()
-    const total  = users?.length || 0
+    const total  = users.length
     const active = users?.filter(u => u.subscription_status === 'active' && (!u.subscription_ends_at || new Date(u.subscription_ends_at) > now)).length || 0
     const trial  = users?.filter(u => u.subscription_status === 'trial'  && (!u.trial_ends_at || new Date(u.trial_ends_at) > now)).length || 0
     const expired = total - active - trial
@@ -1209,4 +1169,4 @@ function createBot () {
   return bot
 }
 
-module.exports = { createBot, isUserActive, getSupabase }
+module.exports = { createBot, isUserActive }

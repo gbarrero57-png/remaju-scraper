@@ -13,11 +13,13 @@ Despliegue productivo actual del scraper. Reemplaza al VPS anterior.
 | IP fija | Elastic IP `13.184.51.99` (`eipalloc-0916c6f4e935763fc`) |
 | Dominio | `13.184.51.99.sslip.io` (HTTPS automático vía Let's Encrypt) |
 | Disco | 16 GB gp3 cifrado, `DeleteOnTermination=false` |
-| Security Group | `sg-0acf5ca3a530ef66b` — 80/443 abiertos, 22 solo IP del admin |
+| Security Group | `sg-0acf5ca3a530ef66b` — 80/443 abiertos; 22 solo IP del admin; 5432 abierto (Postgres TLS para Vercel) |
 | Key pair | `remaju-scraper-key` (privada local en `~/.ssh/remaju-scraper`) |
 | Swap | 2 GB (`/swapfile`) para Chromium |
 | Directorio app | `/opt/remaju-scraper` (clone del repo + `.env` modo 600) |
-| Volumen de datos | Docker `remaju-scraper_remaju-data` → `/app/data` (SQLite) |
+| Volumen SQLite | Docker `remaju-scraper_remaju-data` → `/app/data` (remates scrapeados) |
+| Volumen Postgres | Docker `remaju-scraper_remaju-pgdata` → `/var/lib/postgresql/data` (usuarios, filtros, push, tokens) |
+| Postgres | `postgres:17-alpine` en el mismo compose, puerto `5432`, TLS con cert autofirmado |
 
 Costo estimado: **≈ $17.2/mes** (instancia ~$12.26 + EBS ~$1.28 + IPv4 ~$3.65).
 Los $100 de crédito del plan FREE alcanzan ~5.8 meses.
@@ -53,7 +55,17 @@ sudo crontab -e          # ajustar horario
 sudo crontab -l          # ver actual
 ```
 
-### Backup de SQLite
+### Backup de Postgres (usuarios, filtros, suscripciones)
+
+```bash
+ssh -i ~/.ssh/remaju-scraper ubuntu@13.184.51.99 \
+  'cd /opt/remaju-scraper && docker compose exec -T postgres \
+     pg_dump -U remaju -d remaju --clean --if-exists' > remaju-postgres-$(date +%F).sql
+```
+
+Restaurar: `cat remaju-postgres-YYYY-MM-DD.sql | ssh ... 'docker compose exec -T postgres psql -U remaju -d remaju'`.
+
+### Backup de SQLite (remates scrapeados)
 
 ```bash
 ssh -i ~/.ssh/remaju-scraper ubuntu@13.184.51.99 \
@@ -64,14 +76,15 @@ ssh -i ~/.ssh/remaju-scraper ubuntu@13.184.51.99 \
 
 ## Variables de entorno
 
-`.env` en el servidor (no se versiona). Obligatorias: `SUPABASE_URL`,
-`SUPABASE_SERVICE_KEY`, `ADMIN_TELEGRAM_TOKEN`, `ADMIN_TELEGRAM_CHAT_ID`, `DOMAIN`.
-`PROXY_*` es opcional: sin ellas el scraper sale directo y hoy funciona desde AWS.
+`.env` en el servidor (no se versiona). Obligatorias: `POSTGRES_PASSWORD`,
+`DATABASE_URL` (rol `remaju_app`, host interno `postgres`), `AUTH_JWT_SECRET`,
+`ADMIN_TELEGRAM_TOKEN`, `ADMIN_TELEGRAM_CHAT_ID`, `DOMAIN`.
+`PROXY_*` es opcional: sin ellas el scraper sale directo (hoy Radware bloquea la IP de AWS).
 
 ## Pendiente / mantenimiento
 
-- Rotar credenciales que estuvieron expuestas: `service_role` de Supabase,
-  token del bot de Telegram y credenciales de IPRoyal.
+- Rotar credenciales que estuvieron expuestas: token del bot de Telegram y
+  credenciales de IPRoyal. El proyecto Supabase fue eliminado y ya no se usa.
 - Al agotarse el crédito (o el 2027-06-04) migrar a Oracle Cloud Always Free
   usando `deploy/oracle-cloud-init.sh`, o pasar a plan pagado.
 - La instancia tiene `DisableApiTermination=true`: hay que desactivarlo antes de
