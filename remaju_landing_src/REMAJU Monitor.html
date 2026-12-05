@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>REMAJU Monitor — Alertas diarias de remates judiciales en Lima</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #0f1117;
+    --bg-2: #14171f;
+    --surface: #181b24;
+    --surface-2: #1e222d;
+    --border: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.14);
+    --text: #f4f6fb;
+    --muted: #9aa3b2;
+    --muted-2: #6b7382;
+    --amber: #f59e0b;
+    --amber-bright: #fbbf24;
+    --amber-soft: rgba(245, 158, 11, 0.12);
+    --red: #ef4444;
+    --orange: #f97316;
+    --yellow: #eab308;
+    --green: #22c55e;
+    --tg: #2aabee;
+    --maxw: 600px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+  }
+
+  ::selection { background: var(--amber); color: #0b0d12; }
+
+  .wrap {
+    width: 100%;
+    max-width: var(--maxw);
+    margin: 0 auto;
+    padding: 0 22px;
+  }
+
+  /* ===== Background ambient glow ===== */
+  .glow {
+    position: fixed;
+    top: -180px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 620px;
+    height: 620px;
+    background: radial-gradient(circle, rgba(245,158,11,0.16) 0%, rgba(245,158,11,0) 65%);
+    pointer-events: none;
+    z-index: 0;
+    filter: blur(8px);
+  }
+
+  /* ===== Sticky top bar ===== */
+  header.bar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    backdrop-filter: blur(14px);
+    background: rgba(15, 17, 23, 0.78);
+    border-bottom: 1px solid var(--border);
+  }
+  .bar-inner {
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-size: 1.02rem;
+  }
+  .brand .mark {
+    width: 30px; height: 30px;
+    border-radius: 8px;
+    display: grid; place-items: center;
+    background: linear-gradient(150deg, var(--amber-bright), var(--amber));
+    color: #0b0d12;
+    box-shadow: 0 4px 14px rgba(245,158,11,0.35);
+  }
+  .brand .mark svg { width: 17px; height: 17px; display: block; }
+  .brand b { font-weight: 700; }
+  .brand span.dim { color: var(--muted-2); font-weight: 500; font-size: 0.78rem; letter-spacing: 0; }
+
+  .bar .btn-mini {
+    font-size: 0.78rem;
+    padding: 8px 14px;
+    white-space: nowrap;
+  }
+
+  /* ===== Buttons ===== */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    font-family: inherit;
+    font-weight: 600;
+    font-size: 1rem;
+    text-decoration: none;
+    border: none;
+    border-radius: 12px;
+    padding: 16px 26px;
+    cursor: pointer;
+    transition: transform 0.12s ease, box-shadow 0.2s ease, background 0.2s ease;
+    line-height: 1.1;
+  }
+  .btn-primary {
+    background: linear-gradient(150deg, var(--amber-bright), var(--amber));
+    color: #0b0d12;
+    box-shadow: 0 10px 30px rgba(245, 158, 11, 0.3);
+  }
+  .btn-primary:hover { box-shadow: 0 14px 38px rgba(245, 158, 11, 0.42); }
+  .btn-primary:active { transform: scale(0.975); }
+  .btn-block { width: 100%; }
+  .btn .arrow { transition: transform 0.18s ease; }
+  .btn:hover .arrow { transform: translateX(3px); }
+
+  /* ===== Sections ===== */
+  section { position: relative; z-index: 1; }
+  .pad { padding: 60px 0; }
+  .pad-sm { padding: 44px 0; }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--amber);
+    margin-bottom: 18px;
+  }
+  .eyebrow::before {
+    content: "";
+    width: 22px; height: 1px;
+    background: var(--amber);
+    opacity: 0.6;
+  }
+
+  h1 {
+    font-size: clamp(2rem, 8.5vw, 2.85rem);
+    font-weight: 700;
+    line-height: 1.08;
+    letter-spacing: -0.025em;
+    margin-bottom: 20px;
+  }
+  h2 {
+    font-size: clamp(1.55rem, 6vw, 2rem);
+    font-weight: 700;
+    line-height: 1.14;
+    letter-spacing: -0.02em;
+    margin-bottom: 14px;
+  }
+  h3 { font-size: 1.12rem; font-weight: 600; letter-spacing: -0.01em; }
+  .lead { color: var(--muted); font-size: 1.06rem; line-height: 1.62; }
+  .amber-tx { color: var(--amber-bright); }
+
+  /* ===== Hero ===== */
+  .hero { padding: 46px 0 56px; }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--amber-soft);
+    border: 1px solid rgba(245,158,11,0.3);
+    color: var(--amber-bright);
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 7px 14px;
+    border-radius: 100px;
+    margin-bottom: 24px;
+  }
+  .pill .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--amber-bright);
+    box-shadow: 0 0 0 0 rgba(251,191,36,0.6);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(251,191,36,0.55); }
+    70% { box-shadow: 0 0 0 9px rgba(251,191,36,0); }
+    100% { box-shadow: 0 0 0 0 rgba(251,191,36,0); }
+  }
+  .hero h1 .hl { color: var(--amber-bright); }
+  .hero .lead { max-width: 540px; margin-bottom: 30px; }
+  .hero .cta-row { display: flex; flex-direction: column; gap: 14px; }
+  .hero .urgency {
+    display: flex; align-items: center; gap: 8px;
+    color: var(--muted); font-size: 0.88rem; margin-top: 4px;
+  }
+  .hero .urgency svg { width: 15px; height: 15px; color: var(--green); flex: none; }
+
+  /* ===== Problem ===== */
+  .pain-list { display: flex; flex-direction: column; gap: 12px; margin-top: 26px; }
+  .pain {
+    display: flex; gap: 14px; align-items: flex-start;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 17px 18px;
+  }
+  .pain .ic {
+    flex: none; width: 30px; height: 30px; border-radius: 8px;
+    display: grid; place-items: center;
+    background: rgba(239,68,68,0.12);
+    color: var(--red);
+    font-size: 1rem;
+  }
+  .pain p { font-size: 0.98rem; color: var(--text); line-height: 1.5; }
+  .pain p span { color: var(--muted); }
+
+  /* ===== Steps ===== */
+  .steps { display: flex; flex-direction: column; gap: 16px; margin-top: 30px; }
+  .step {
+    position: relative;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px 22px 22px;
+    overflow: hidden;
+  }
+  .step .num {
+    font-size: 0.78rem; font-weight: 700; letter-spacing: 0.1em;
+    color: var(--amber); margin-bottom: 12px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .step .num i {
+    font-style: normal;
+    width: 28px; height: 28px; border-radius: 8px;
+    display: grid; place-items: center;
+    background: var(--amber-soft); border: 1px solid rgba(245,158,11,0.3);
+    font-size: 0.9rem;
+  }
+  .step h3 { margin-bottom: 7px; }
+  .step p { color: var(--muted); font-size: 0.96rem; }
+  .step .big-ic { position: absolute; right: 18px; top: 20px; font-size: 1.7rem; opacity: 0.5; }
+
+  /* ===== Categorías ===== */
+  .cats { display: flex; flex-direction: column; gap: 11px; margin-top: 26px; }
+  .cat {
+    display: flex; align-items: center; gap: 15px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left-width: 3px;
+    border-radius: 12px;
+    padding: 15px 17px;
+  }
+  .cat .led { font-size: 1.15rem; flex: none; }
+  .cat .body { flex: 1; min-width: 0; }
+  .cat .body .t { font-weight: 600; font-size: 1rem; }
+  .cat .body .d { color: var(--muted); font-size: 0.84rem; }
+  .cat .range {
+    flex: none; text-align: right;
+    font-weight: 700; font-size: 0.92rem; letter-spacing: -0.01em;
+  }
+  .cat .range small { display: block; font-weight: 500; color: var(--muted-2); font-size: 0.72rem; letter-spacing: 0; }
+  .cat.r1 { border-left-color: var(--red); }
+  .cat.r2 { border-left-color: var(--orange); }
+  .cat.r3 { border-left-color: var(--yellow); }
+  .cat.r4 { border-left-color: var(--green); }
+  .cat.r1 .range { color: #fca5a5; }
+  .cat.r2 .range { color: #fdba74; }
+  .cat.r3 .range { color: #fde047; }
+  .cat.r4 .range { color: #86efac; }
+
+  /* ===== Telegram mockup ===== */
+  .phone-label {
+    text-align: center; color: var(--muted-2);
+    font-size: 0.8rem; margin: 34px 0 14px;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .phone-label::before, .phone-label::after {
+    content: ""; height: 1px; width: 40px; background: var(--border-strong);
+  }
+  .tg {
+    background: #0b1016;
+    border: 1px solid var(--border-strong);
+    border-radius: 20px;
+    padding: 0;
+    overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.5);
+    max-width: 380px;
+    margin: 0 auto;
+  }
+  .tg-top {
+    display: flex; align-items: center; gap: 11px;
+    padding: 13px 16px;
+    background: linear-gradient(180deg, #17212b, #131b24);
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+  }
+  .tg-top .av {
+    width: 38px; height: 38px; border-radius: 50%;
+    background: linear-gradient(150deg, var(--amber-bright), var(--amber));
+    display: grid; place-items: center; color: #0b0d12; font-weight: 700; flex: none;
+  }
+  .tg-top .meta b { font-size: 0.92rem; display: block; }
+  .tg-top .meta span { font-size: 0.74rem; color: var(--tg); }
+  .tg-body {
+    padding: 18px 14px 20px;
+    background:
+      radial-gradient(circle at 20% 10%, rgba(42,171,238,0.05), transparent 40%),
+      #0e1621;
+  }
+  .bubble {
+    background: #182531;
+    border-radius: 14px 14px 14px 4px;
+    padding: 14px 15px;
+    font-size: 0.88rem;
+    line-height: 1.55;
+    color: #e7eef5;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+  }
+  .bubble .hd { font-weight: 700; color: #fff; margin-bottom: 2px; }
+  .bubble .sub { color: #8aa0b3; font-size: 0.78rem; margin-bottom: 12px; }
+  .bubble .row {
+    display: flex; gap: 9px; align-items: flex-start;
+    padding: 9px 0;
+    border-top: 1px solid rgba(255,255,255,0.06);
+  }
+  .bubble .row .lt { flex: none; font-size: 1rem; line-height: 1.4; }
+  .bubble .row .rt { flex: 1; min-width: 0; }
+  .bubble .row .rt b { color: #fff; font-weight: 600; display: block; font-size: 0.86rem; }
+  .bubble .row .rt span { color: #8aa0b3; font-size: 0.78rem; }
+  .bubble .row .pr { flex: none; text-align: right; font-weight: 700; font-size: 0.84rem; color: #86efac; }
+  .bubble .row .pr small { display: block; color: #6b7382; font-weight: 500; font-size: 0.68rem; }
+  .bubble .foot { margin-top: 12px; font-size: 0.78rem; color: var(--tg); font-weight: 500; }
+  .bubble .time { text-align: right; font-size: 0.68rem; color: #5a6c7d; margin-top: 6px; }
+
+  /* ===== Comparison ===== */
+  .vs {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 12px; margin-top: 26px;
+  }
+  .vs-col { border-radius: 16px; overflow: hidden; border: 1px solid var(--border); }
+  .vs-col.bad { background: var(--surface); }
+  .vs-col.good { background: linear-gradient(180deg, rgba(245,158,11,0.09), rgba(245,158,11,0.02)); border-color: rgba(245,158,11,0.3); }
+  .vs-head { padding: 15px 16px; font-weight: 700; font-size: 0.92rem; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); }
+  .vs-col.bad .vs-head { color: var(--muted); }
+  .vs-col.good .vs-head { color: var(--amber-bright); }
+  .vs-list { padding: 6px 16px 16px; display: flex; flex-direction: column; }
+  .vs-list li { list-style: none; padding: 11px 0; font-size: 0.86rem; line-height: 1.45; display: flex; gap: 9px; align-items: flex-start; border-top: 1px solid var(--border); color: var(--muted); }
+  .vs-list li:first-child { border-top: none; }
+  .vs-col.good .vs-list li { color: var(--text); }
+  .vs-list li .m { flex: none; font-size: 0.9rem; line-height: 1.4; }
+
+  /* ===== Pricing ===== */
+  .price-card {
+    background: linear-gradient(180deg, var(--surface-2), var(--surface));
+    border: 1px solid var(--border-strong);
+    border-radius: 22px;
+    padding: 6px;
+    margin-top: 28px;
+    position: relative;
+    box-shadow: 0 30px 70px rgba(0,0,0,0.45);
+  }
+  .price-trial {
+    background: linear-gradient(135deg, rgba(34,197,94,0.16), rgba(34,197,94,0.04));
+    border: 1px solid rgba(34,197,94,0.3);
+    border-radius: 17px;
+    padding: 22px 22px 20px;
+    text-align: center;
+  }
+  .price-trial .tag {
+    display: inline-block; background: var(--green); color: #04130a;
+    font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    padding: 5px 13px; border-radius: 100px; margin-bottom: 14px;
+  }
+  .price-trial .big { font-size: 2.5rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+  .price-trial .big span { font-size: 1.05rem; font-weight: 600; color: var(--muted); }
+  .price-trial .note { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
+  .price-then {
+    padding: 22px 22px 8px; text-align: center;
+  }
+  .price-then .amt { font-size: 1.7rem; font-weight: 800; letter-spacing: -0.02em; }
+  .price-then .amt span { font-size: 0.95rem; color: var(--muted); font-weight: 500; }
+  .price-then .usd { color: var(--muted-2); font-size: 0.85rem; margin-top: 2px; }
+  .price-perks { display: flex; flex-direction: column; gap: 10px; padding: 18px 22px 6px; }
+  .price-perks li { list-style: none; display: flex; gap: 10px; align-items: center; font-size: 0.92rem; color: var(--text); }
+  .price-perks li svg { width: 17px; height: 17px; color: var(--green); flex: none; }
+  .price-perks li.pay { color: var(--muted); font-size: 0.86rem; }
+  .price-cta { padding: 16px 18px 20px; }
+
+  /* ===== FAQ ===== */
+  .faq { margin-top: 26px; display: flex; flex-direction: column; gap: 10px; }
+  .q {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    overflow: hidden;
+    transition: border-color 0.2s ease;
+  }
+  .q.open { border-color: var(--border-strong); }
+  .q-head {
+    width: 100%; text-align: left; background: none; border: none; cursor: pointer;
+    color: var(--text); font-family: inherit; font-weight: 600; font-size: 0.98rem;
+    padding: 18px 18px; display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  }
+  .q-head .pm { flex: none; width: 22px; height: 22px; position: relative; transition: transform 0.25s ease; color: var(--amber); }
+  .q.open .q-head .pm { transform: rotate(45deg); }
+  .q-head .pm::before, .q-head .pm::after {
+    content: ""; position: absolute; background: currentColor; border-radius: 2px;
+    top: 50%; left: 50%; transform: translate(-50%, -50%);
+  }
+  .q-head .pm::before { width: 13px; height: 2px; }
+  .q-head .pm::after { width: 2px; height: 13px; }
+  .q-body { max-height: 0; overflow: hidden; transition: max-height 0.3s ease; }
+  .q-body p { padding: 0 18px 18px; color: var(--muted); font-size: 0.93rem; line-height: 1.6; }
+
+  /* ===== Final CTA ===== */
+  .final {
+    text-align: center;
+    background:
+      radial-gradient(circle at 50% 0%, rgba(245,158,11,0.14), transparent 60%),
+      var(--bg-2);
+    border-top: 1px solid var(--border);
+    padding: 66px 0 64px;
+  }
+  .final h2 { max-width: 460px; margin-left: auto; margin-right: auto; }
+  .final .lead { max-width: 440px; margin: 0 auto 28px; }
+  .final .urgency { justify-content: center; }
+
+  footer {
+    text-align: center;
+    padding: 30px 0 40px;
+    color: var(--muted-2);
+    font-size: 0.8rem;
+    border-top: 1px solid var(--border);
+  }
+  footer a { color: var(--muted); text-decoration: none; }
+  footer .fbrand { color: var(--text); font-weight: 600; margin-bottom: 6px; display: block; }
+
+  .divider { height: 1px; background: var(--border); margin: 0; }
+
+  /* ===== fade-up on scroll ===== */
+  .reveal { opacity: 0; transform: translateY(20px); transition: opacity 0.6s ease, transform 0.6s ease; }
+  .reveal.in { opacity: 1; transform: none; }
+
+  @media (max-width: 420px) {
+    .cat .range { font-size: 0.82rem; }
+    .vs-list li { font-size: 0.82rem; }
+  }
+</style>
+</head>
+<body>
+<div class="glow"></div>
+
+<!-- ===== Sticky bar ===== -->
+<header class="bar">
+  <div class="wrap bar-inner">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-4z" fill="currentColor"/><path d="M9 12l2 2 4-4.5" stroke="#0b0d12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <span><b>REMAJU</b> <span class="dim">Monitor</span></span>
+    </div>
+    <a class="btn btn-primary btn-mini" href="https://t.me/RematesOfertas_bot" target="_blank" rel="noopener">Probar gratis</a>
+  </div>
+</header>
+
+<!-- ===== Hero ===== -->
+<section class="hero">
+  <div class="wrap">
+    <span class="pill"><span class="dot"></span> Alertas diarias de remates · Lima, Perú</span>
+    <h1>Las mejores gangas en remate se las lleva <span class="hl">el que se entera primero.</span></h1>
+    <p class="lead">REMAJU Monitor vigila por ti todos los remates judiciales de Lima. Cada mañana a las <b style="color:var(--text)">7:00 AM</b> recibes en Telegram solo las propiedades nuevas que encajan con tu presupuesto y tus distritos. Sin entrar a ninguna web.</p>
+    <div class="cta-row">
+      <a class="btn btn-primary btn-block" href="https://t.me/RematesOfertas_bot" target="_blank" rel="noopener">Empezar prueba gratis <span class="arrow">→</span></a>
+      <div class="urgency">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Solo 3 días gratis para probarlo · Sin tarjeta, sin compromiso
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ===== Problem ===== -->
+<section class="pad">
+  <div class="wrap">
+    <span class="eyebrow reveal">El problema</span>
+    <h2 class="reveal">¿Te identificas con esto?</h2>
+    <p class="lead reveal">Si inviertes en remates judiciales, esta rutina te suena de memoria:</p>
+    <div class="pain-list">
+      <div class="pain reveal"><span class="ic">↻</span><p>Entras a <b>remaju.pe</b> una, dos, tres veces al día <span>y filtras todo a mano.</span></p></div>
+      <div class="pain reveal"><span class="ic">⊞</span><p>Abres propiedad por propiedad <span>y calculas precios en una hoja de Excel.</span></p></div>
+      <div class="pain reveal"><span class="ic">⏱</span><p>Cuando por fin encuentras algo bueno, <span>ya hay otros tres interesados.</span></p></div>
+      <div class="pain reveal"><span class="ic">✕</span><p>O simplemente nunca lo viste, <span>porque ese día no entraste a revisar.</span></p></div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ===== Cómo funciona ===== -->
+<section class="pad">
+  <div class="wrap">
+    <span class="eyebrow reveal">Cómo funciona</span>
+    <h2 class="reveal">Tres pasos. Después, te olvidas.</h2>
+    <p class="lead reveal">Lo configuras una vez y el monitoreo corre solo, todos los días.</p>
+    <div class="steps">
+      <div class="step reveal">
+        <span class="big-ic">⚙️</span>
+        <div class="num"><i>1</i> Una sola vez</div>
+        <h3>Configuras tus filtros</h3>
+        <p>Tu presupuesto, los distritos que te interesan y el tipo de propiedad. Lo defines una vez y queda guardado.</p>
+      </div>
+      <div class="step reveal">
+        <span class="big-ic">📲</span>
+        <div class="num"><i>2</i> Cada mañana, 7:00 AM</div>
+        <h3>Recibes tu reporte en Telegram</h3>
+        <p>Solo las propiedades nuevas del día que coinciden con tus filtros. Directo a tu celular, sin abrir ninguna web.</p>
+      </div>
+      <div class="step reveal">
+        <span class="big-ic">🎯</span>
+        <div class="num"><i>3</i> En minutos</div>
+        <h3>Evalúas solo lo que vale la pena</h3>
+        <p>Ya vienen clasificadas por nivel de oportunidad. Tú decides cuáles revisar a fondo y dejas de perder el tiempo.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ===== Lo que recibes ===== -->
+<section class="pad">
+  <div class="wrap">
+    <span class="eyebrow reveal">Lo que recibes</span>
+    <h2 class="reveal">Clasificadas por oportunidad</h2>
+    <p class="lead reveal">Cada propiedad llega marcada según qué tan por debajo de su valor comercial está saliendo a remate. De un vistazo sabes cuáles merecen tu atención.</p>
+    <div class="cats">
+      <div class="cat r1 reveal">
+        <span class="led">🔴</span>
+        <div class="body"><div class="t">Super Ganga</div><div class="d">Muy por debajo del valor de mercado</div></div>
+        <div class="range">−40% o más<small>ahorro $50k+</small></div>
+      </div>
+      <div class="cat r2 reveal">
+        <span class="led">🟠</span>
+        <div class="body"><div class="t">Muy Bueno</div><div class="d">Descuento fuerte sobre el comercial</div></div>
+        <div class="range">−30 a 40%<small>ahorro $30–50k</small></div>
+      </div>
+      <div class="cat r3 reveal">
+        <span class="led">🟡</span>
+        <div class="body"><div class="t">Bueno</div><div class="d">Oportunidad sólida para revisar</div></div>
+        <div class="range">−20 a 30%<small>ahorro $15–30k</small></div>
+      </div>
+      <div class="cat r4 reveal">
+        <span class="led">🟢</span>
+        <div class="body"><div class="t">Aceptable</div><div class="d">Por debajo, vale echarle un ojo</div></div>
+        <div class="range">−10 a 20%<small>ahorro hasta $15k</small></div>
+      </div>
+    </div>
+
+    <div class="phone-label reveal">Así se ve tu reporte de las 7 AM</div>
+    <div class="tg reveal">
+      <div class="tg-top">
+        <span class="av">R</span>
+        <div class="meta">
+          <b>REMAJU Monitor</b>
+          <span>bot</span>
+        </div>
+      </div>
+      <div class="tg-body">
+        <div class="bubble">
+          <div class="hd">☀️ Buenos días. 3 remates nuevos hoy</div>
+          <div class="sub">Filtros: hasta $120k · Surco, La Molina, Miraflores · Depto / Casa</div>
+          <div class="row">
+            <span class="lt">🔴</span>
+            <div class="rt"><b>Depto 92 m² · Surco</b><span>Av. Caminos del Inca · 3° remate</span></div>
+            <div class="pr">$74k<small>vale ~$135k</small></div>
+          </div>
+          <div class="row">
+            <span class="lt">🟠</span>
+            <div class="rt"><b>Casa 160 m² · La Molina</b><span>Rinconada · 2° remate</span></div>
+            <div class="pr">$98k<small>vale ~$155k</small></div>
+          </div>
+          <div class="row">
+            <span class="lt">🟡</span>
+            <div class="rt"><b>Depto 70 m² · Miraflores</b><span>Malecón cercano · 1° remate</span></div>
+            <div class="pr">$112k<small>vale ~$148k</small></div>
+          </div>
+          <div class="foot">Ver fichas completas →</div>
+          <div class="time">7:00 AM ✓✓</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ===== Comparativa ===== -->
+<section class="pad">
+  <div class="wrap">
+    <span class="eyebrow reveal">La diferencia</span>
+    <h2 class="reveal">Tu día, antes y después</h2>
+    <div class="vs">
+      <div class="vs-col bad reveal">
+        <div class="vs-head">Sin REMAJU Monitor</div>
+        <ul class="vs-list">
+          <li><span class="m">⏳</span> Revisas la web 2–3 veces al día</li>
+          <li><span class="m">🔍</span> Filtras y comparas a mano</li>
+          <li><span class="m">🧮</span> Calculas precios uno por uno</li>
+          <li><span class="m">😤</span> Llegas tarde a las buenas</li>
+          <li><span class="m">🕳️</span> Pierdes las que no alcanzaste a ver</li>
+        </ul>
+      </div>
+      <div class="vs-col good reveal">
+        <div class="vs-head">Con REMAJU Monitor</div>
+        <ul class="vs-list">
+          <li><span class="m">☕</span> Abres Telegram con tu café</li>
+          <li><span class="m">✅</span> Ya filtrado a tu medida</li>
+          <li><span class="m">🏷️</span> Ya clasificado por oportunidad</li>
+          <li><span class="m">⚡</span> Te enteras el mismo día, primero</li>
+          <li><span class="m">🎯</span> No se te escapa ninguna</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ===== Precio ===== -->
+<section class="pad">
+  <div class="wrap">
+    <span class="eyebrow reveal">Precio</span>
+    <h2 class="reveal">Pruébalo gratis. Decide después.</h2>
+    <p class="lead reveal">Empiezas sin pagar nada. Si en 3 días no te ahorra tiempo, no pagas y listo.</p>
+    <div class="price-card reveal">
+      <div class="price-trial">
+        <span class="tag">Empieza aquí</span>
+        <div class="big">3 días <span>gratis</span></div>
+        <div class="note">Sin tarjeta. Sin compromiso. Cancelas con un mensaje.</div>
+      </div>
+      <div class="price-then">
+        <div class="amt">S/ 75 <span>/ mes</span></div>
+        <div class="usd">≈ $20 USD · luego de la prueba</div>
+      </div>
+      <ul class="price-perks">
+        <li><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg> Reporte diario a las 7 AM, todos los días</li>
+        <li><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg> Filtros personalizados ilimitados</li>
+        <li><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg> Cancela cuando quieras, sin penalidad</li>
+        <li class="pay">💳 Pago por Yape o Plin</li>
+      </ul>
+      <div class="price-cta">
+        <a class="btn btn-primary btn-block" href="https://t.me/RematesOfertas_bot" target="_blank" rel="noopener">Empezar prueba gratis <span class="arrow">→</span></a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ===== FAQ ===== -->
+<section class="pad">
+  <div class="wrap">
+    <span class="eyebrow reveal">Dudas frecuentes</span>
+    <h2 class="reveal">Lo que seguro te preguntas</h2>
+    <div class="faq">
+      <div class="q reveal">
+        <button class="q-head">¿Cómo funciona exactamente? <span class="pm"></span></button>
+        <div class="q-body"><p>Te conectas al bot de Telegram, configuras tus filtros (presupuesto, distritos y tipo de propiedad) y listo. A partir del día siguiente recibes cada mañana a las 7 AM un mensaje con los remates nuevos que coinciden contigo, ya clasificados por oportunidad.</p></div>
+      </div>
+      <div class="q reveal">
+        <button class="q-head">¿Y si un día no hay nada para mí? <span class="pm"></span></button>
+        <div class="q-body"><p>No recibes ruido. Si ningún remate nuevo encaja con tus filtros ese día, simplemente no te llega un reporte con propiedades que no te sirven. Solo te avisamos cuando vale la pena mirar.</p></div>
+      </div>
+      <div class="q reveal">
+        <button class="q-head">¿De dónde sale la información? ¿Es confiable? <span class="pm"></span></button>
+        <div class="q-body"><p>Monitoreamos la fuente oficial de remates judiciales (remaju.pe) todos los días. Tú recibes exactamente lo que está publicado ahí, pero ya filtrado y ordenado por oportunidad — nosotros hacemos el trabajo manual que hoy haces tú.</p></div>
+      </div>
+      <div class="q reveal">
+        <button class="q-head">¿Necesito tarjeta para la prueba gratis? <span class="pm"></span></button>
+        <div class="q-body"><p>No. Los 3 días son completamente gratis y no pedimos ningún dato de pago para empezar. Recién si decides seguir, pagas el mes por Yape o Plin.</p></div>
+      </div>
+      <div class="q reveal">
+        <button class="q-head">¿Puedo cancelar cuando quiera? <span class="pm"></span></button>
+        <div class="q-body"><p>Sí, en cualquier momento y con un solo mensaje. No hay permanencia ni penalidad. Si cancelas, dejas de recibir los reportes al terminar el mes que ya pagaste.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Final CTA ===== -->
+<section class="final">
+  <div class="wrap">
+    <span class="eyebrow reveal" style="justify-content:center">Empieza hoy</span>
+    <h2 class="reveal">Mañana a las 7 AM podrías tener tu primer reporte.</h2>
+    <p class="lead reveal">Deja de revisar remaju.pe a mano. Configura tus filtros una vez y que las oportunidades te lleguen a ti.</p>
+    <a class="btn btn-primary btn-block reveal" href="https://t.me/RematesOfertas_bot" target="_blank" rel="noopener" style="max-width:360px;margin:0 auto 16px">Empezar prueba gratis <span class="arrow">→</span></a>
+    <div class="urgency reveal">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      3 días gratis · Sin tarjeta · Cancela cuando quieras
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span class="fbrand">REMAJU Monitor</span>
+    Alertas diarias de remates judiciales inmobiliarios en Lima, Perú.<br/>
+    No afiliado a remaju.pe · Servicio independiente de monitoreo.
+  </div>
+</footer>
+
+<script>
+  // FAQ accordion
+  document.querySelectorAll('.q-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      var q = h.parentElement;
+      var body = q.querySelector('.q-body');
+      var isOpen = q.classList.contains('open');
+      document.querySelectorAll('.q').forEach(function (other) {
+        other.classList.remove('open');
+        other.querySelector('.q-body').style.maxHeight = null;
+      });
+      if (!isOpen) {
+        q.classList.add('open');
+        body.style.maxHeight = body.scrollHeight + 'px';
+      }
+    });
+  });
+
+  // Reveal on scroll
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        e.target.classList.add('in');
+        io.unobserve(e.target);
+      }
+    });
+  }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+  document.querySelectorAll('.reveal').forEach(function (el) { io.observe(el); });
+</script>
+</body>
+</html>

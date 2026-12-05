@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AKOR — Intelligent Security Systems</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  :root {
+    --background: 0 0% 10%;
+    --foreground: 0 0% 96%;
+    --primary: 119 99% 46%;
+    --primary-foreground: 0 0% 4%;
+    --muted-foreground: 0 0% 60%;
+    --border: 0 0% 20%;
+    --hero-bg: 0 0% 8%;
+    --nav-button: 0 0% 18%;
+  }
+  html { scroll-behavior: smooth; }
+  body { font-family: 'Sora', sans-serif; }
+  ::selection { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .animate-fade-up { opacity: 0; animation: fade-up 0.6s ease-out forwards; }
+
+  /* scroll-triggered reveal */
+  .reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.7s ease-out, transform 0.7s ease-out; }
+  .reveal.in { opacity: 1; transform: none; }
+
+  /* hide scrollbar on horizontal marquee */
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+</style>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: { sora: ['Sora', 'sans-serif'] },
+        colors: {
+          background: 'hsl(var(--background))',
+          foreground: 'hsl(var(--foreground))',
+          primary: { DEFAULT: 'hsl(var(--primary))', foreground: 'hsl(var(--primary-foreground))' },
+          'muted-foreground': 'hsl(var(--muted-foreground))',
+          border: 'hsl(var(--border))',
+          'hero-bg': 'hsl(var(--hero-bg))',
+          'nav-button': 'hsl(var(--nav-button))',
+        },
+      },
+    },
+  };
+</script>
+</head>
+<body class="bg-background text-foreground font-sora antialiased">
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+<script type="text/babel">
+const { useEffect, useRef } = React;
+
+/* ---------- assets ---------- */
+const HERO_VIDEO = "https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260322_013248_a74099a8-be2b-4164-a823-eddd5e149fa1.mp4";
+const ABOUT_VIDEO = "https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260322_011532_86f9b93a-2ffc-42fd-8735-12a4c55ab536.mp4";
+
+const SERVICES = [
+  { n: "01", title: "AI-Driven\nSecurity Solutions", desc: "Autonomous threat detection and response powered by computer vision and real-time analytics.", icon: "https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260322_015134_c80a3c98-609e-4526-b79e-94dc96cd34e8.png" },
+  { n: "02", title: "Smart Building\nAutomation", desc: "Unified control of access, climate, lighting and energy across every floor and facility.", icon: "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260322_014934_6e2804d7-d219-461d-98d5-36140fc90c4c.png&w=1280&q=85" },
+  { n: "03", title: "AI Consulting\nand Integration", desc: "From strategy to deployment — we architect AI systems that fit your existing infrastructure.", icon: "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260322_014626_97cccc38-534a-4c9d-a801-68a449da9d0c.png&w=1920&q=85" },
+  { n: "04", title: "Training\nand Support", desc: "Hands-on onboarding and 24/7 expert support keep your teams confident and operational.", icon: "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260322_014849_570d4eeb-9613-4b19-a084-46c7a2665243.png&w=1280&q=85" },
+];
+
+/* ---------- scroll reveal hook ---------- */
+function useReveal() {
+  useEffect(() => {
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+      });
+    }, { threshold: 0.14, rootMargin: '0px 0px -50px 0px' });
+    document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, []);
+}
+
+/* ---------- shared bits ---------- */
+const NAV_LINKS = ["Services", "About Us", "Projects", "Team", "Contacts"];
+
+function GreenButton({ children, className = "" }) {
+  return (
+    <button className={"bg-primary text-primary-foreground font-semibold hover:bg-primary/90 active:scale-[0.97] transition rounded-lg uppercase text-xs tracking-widest h-11 inline-flex items-center justify-center " + className}>
+      {children}
+    </button>
+  );
+}
+
+function SectionLabel({ children }) {
+  return (
+    <div className="text-muted-foreground/60 text-xs uppercase tracking-[0.25em] mb-8">{children}</div>
+  );
+}
+
+/* ---------- Navbar ---------- */
+function Navbar() {
+  return (
+    <nav className="fixed top-0 inset-x-0 z-50 flex items-center justify-between px-8 lg:px-16 py-5 backdrop-blur-md bg-hero-bg/60 border-b border-border/40">
+      <div className="flex items-center gap-3">
+        <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
+          <svg viewBox="0 0 24 24" className="w-4 h-4" fill="hsl(var(--primary-foreground))">
+            <path d="M12 2l8.66 5v10L12 22l-8.66-5V7L12 2z" />
+          </svg>
+        </div>
+        <span className="text-xl font-semibold tracking-tight text-foreground">AKOR</span>
+      </div>
+      <div className="hidden lg:flex items-center gap-9">
+        {NAV_LINKS.map((l) => (
+          <a key={l} href="#" className="text-sm text-muted-foreground uppercase tracking-widest hover:text-foreground transition-colors">{l}</a>
+        ))}
+      </div>
+      <button className="hidden lg:inline-flex items-center bg-nav-button text-foreground hover:bg-nav-button/80 active:scale-[0.97] transition rounded-lg uppercase text-xs tracking-widest px-6 h-11">
+        Get Quote
+      </button>
+    </nav>
+  );
+}
+
+/* ---------- Hero ---------- */
+function Hero() {
+  return (
+    <section className="relative min-h-screen flex flex-col justify-end bg-hero-bg overflow-hidden">
+      <video className="absolute inset-0 w-full h-full object-cover" autoPlay loop muted playsInline src={HERO_VIDEO}></video>
+      <div className="absolute inset-0 bg-gradient-to-t from-hero-bg via-hero-bg/40 to-hero-bg/20"></div>
+      <div className="relative z-10 px-8 lg:px-16 pb-20 lg:pb-28 pt-32">
+        <h1 className="animate-fade-up text-5xl sm:text-6xl lg:text-[5.5rem] font-light leading-[0.95] tracking-tight text-foreground" style={{ animationDelay: '0.2s' }}>
+          Intelligent<br/>Security Systems
+        </h1>
+        <p className="animate-fade-up text-muted-foreground text-base lg:text-lg max-w-xl mb-10 mt-6" style={{ animationDelay: '0.45s' }}>
+          Innovative security, automation, and AI solutions for businesses and smart cities
+        </p>
+        <div className="animate-fade-up flex flex-wrap gap-8 items-center" style={{ animationDelay: '0.65s' }}>
+          <GreenButton className="px-8">Get Consultation</GreenButton>
+          <a href="#about" className="uppercase text-xs tracking-widest text-foreground border-b border-primary pb-1 hover:text-primary transition-colors active:scale-[0.97]">Learn More</a>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------- Services ---------- */
+function ServiceCard({ s }) {
+  return (
+    <div className="reveal pl-8 border-l border-border/20">
+      <img src={s.icon} alt="" className="w-16 h-16 object-contain mb-6" />
+      <div className="text-muted-foreground/40 text-xs mb-3">{s.n}</div>
+      <h3 className="text-xl font-medium leading-tight text-background whitespace-pre-line mb-3">{s.title}</h3>
+      <p className="text-muted-foreground/60 text-sm leading-relaxed">{s.desc}</p>
+    </div>
+  );
+}
+
+function Services() {
+  return (
+    <section id="services" className="bg-foreground px-8 lg:px-16 pt-20 lg:pt-28 pb-24 lg:pb-32">
+      <div className="text-background/40 text-xs uppercase tracking-[0.25em] mb-8">Services</div>
+      <div className="h-px w-full bg-background/10 mb-16"></div>
+      <div className="flex flex-col lg:flex-row gap-16 lg:gap-24">
+        <div className="lg:w-[38%] flex flex-col justify-center">
+          <h2 className="reveal text-3xl sm:text-4xl leading-[1.15] tracking-tight text-background font-normal">
+            Security, automation, and AI, helping businesses enhance efficiency
+          </h2>
+          <div className="reveal mt-10">
+            <GreenButton className="px-8">Get Consultation</GreenButton>
+          </div>
+        </div>
+        <div className="lg:w-[62%]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-14 gap-x-10">
+            <ServiceCard s={SERVICES[0]} />
+            <ServiceCard s={SERVICES[1]} />
+          </div>
+          <div className="h-px w-full bg-background/10 my-14"></div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-14 gap-x-10">
+            <ServiceCard s={SERVICES[2]} />
+            <ServiceCard s={SERVICES[3]} />
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------- Cinematic video band (strategic scroll moment) ---------- */
+function VideoBand() {
+  return (
+    <section className="relative h-[60vh] lg:h-[75vh] overflow-hidden bg-black">
+      <video className="absolute inset-0 w-full h-full object-cover opacity-80" autoPlay loop muted playsInline src={HERO_VIDEO}></video>
+      <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/70"></div>
+      <div className="relative z-10 h-full flex items-end px-8 lg:px-16 pb-16 lg:pb-20">
+        <p className="reveal max-w-2xl text-2xl sm:text-3xl lg:text-4xl font-light leading-[1.2] tracking-tight text-foreground">
+          Real-time intelligence, watching over every door, floor, and perimeter — so your people don't have to.
+        </p>
+      </div>
+    </section>
+  );
+}
+
+/* ---------- About Us ---------- */
+function About() {
+  return (
+    <section id="about" className="bg-black pt-12 lg:pt-16 pb-24 lg:pb-32 px-8 lg:px-16">
+      <SectionLabel>About Us</SectionLabel>
+      <div className="h-px w-full bg-muted-foreground/20 mb-16"></div>
+      <div className="flex flex-col lg:flex-row gap-12 lg:gap-0 items-stretch">
+        <div className="lg:w-[45%]">
+          <video className="reveal w-full h-auto rounded-sm" autoPlay loop muted playsInline src={ABOUT_VIDEO}></video>
+        </div>
+        <div className="hidden lg:block w-px bg-muted-foreground/20 mx-10 mt-8"></div>
+        <div className="flex-1 min-h-[500px] lg:min-h-[600px] flex flex-col justify-between">
+          <h2 className="reveal text-3xl sm:text-4xl leading-[1.15] tracking-tight text-foreground font-normal">
+            AI-powered security, automation for businesses and smart infrastructures
+          </h2>
+          <div className="reveal mt-auto pt-12">
+            <p className="text-muted-foreground text-base leading-relaxed max-w-xl mb-8">
+              We build security ecosystems that think. By fusing AI, automation and human expertise, AKOR helps organizations protect what matters, reduce operational overhead, and turn raw sensor data into decisions — across single buildings and entire smart cities.
+            </p>
+            <GreenButton className="px-10">Get Quote</GreenButton>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------- Footer ---------- */
+function Footer() {
+  return (
+    <footer className="bg-hero-bg border-t border-border/40 px-8 lg:px-16 py-14">
+      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-10">
+        <div>
+          <div className="flex items-center gap-3 mb-5">
+            <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
+              <svg viewBox="0 0 24 24" className="w-4 h-4" fill="hsl(var(--primary-foreground))"><path d="M12 2l8.66 5v10L12 22l-8.66-5V7L12 2z" /></svg>
+            </div>
+            <span className="text-xl font-semibold tracking-tight text-foreground">AKOR</span>
+          </div>
+          <p className="text-muted-foreground text-sm max-w-xs leading-relaxed">Intelligent security systems for businesses and smart cities.</p>
+        </div>
+        <div className="flex flex-wrap gap-x-9 gap-y-3">
+          {NAV_LINKS.map((l) => (
+            <a key={l} href="#" className="text-xs text-muted-foreground uppercase tracking-widest hover:text-foreground transition-colors">{l}</a>
+          ))}
+        </div>
+      </div>
+      <div className="h-px w-full bg-border/40 my-10"></div>
+      <div className="flex flex-col sm:flex-row justify-between gap-3 text-xs text-muted-foreground/60 uppercase tracking-widest">
+        <span>© 2026 AKOR Systems</span>
+        <span>Privacy · Terms</span>
+      </div>
+    </footer>
+  );
+}
+
+/* ---------- App ---------- */
+function App() {
+  useReveal();
+  return (
+    <React.Fragment>
+      <Navbar />
+      <Hero />
+      <Services />
+      <VideoBand />
+      <About />
+      <Footer />
+    </React.Fragment>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
