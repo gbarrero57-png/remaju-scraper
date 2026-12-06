@@ -21,14 +21,25 @@ class RemajuScraper {
     try {
       const { records, pagesScraped, totalRecords } = await navigateAndScrape(page, filters, knownIds)
 
-      // Normalizar todos los registros
-      const normalized = records.map(r => normalizeRecord(r, this.source))
-        .filter(r => r !== null)
+      // Normalizar todos los registros (contar motivos de descarte para diagnóstico)
+      const dropReasons = { no_price: 0, normalize_error: 0, no_remate_num: 0 }
+      const normalized = []
+      for (const r of records) {
+        if (!r.remate_num) dropReasons.no_remate_num++
+        const n = normalizeRecord(r, this.source)
+        if (!n) {
+          if (!r.price_original || isNaN(r.price_original)) dropReasons.no_price++
+          else dropReasons.normalize_error++
+          continue
+        }
+        normalized.push(n)
+      }
 
       logger.info('Registros normalizados', {
         raw: records.length,
         normalized: normalized.length,
-        dropped: records.length - normalized.length
+        dropped: records.length - normalized.length,
+        dropReasons
       })
 
       return {

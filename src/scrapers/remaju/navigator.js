@@ -24,12 +24,28 @@ async function navigateAndScrape (page, filters = {}, knownIds = new Set()) {
   await page.waitForSelector('.ui-datagrid-column', { timeout: TIMEOUT })
   await humanDelay(2000, 3000)
 
-  // Intentar cambiar a 12 items por página (sin CAPTCHA — es control del paginador)
-  await setPageSize(page, 12)
-  await humanDelay(2000, 3000)
+  // Intentar cambiar a 12 items por p�gina (control del paginador, no captcha).
+  // IMPORTANTE: tras cambiar el tama�o, PrimeFaces re-renderiza la tabla y las
+  // tarjetas pueden desaparecer moment�neamente. Hay que esperar a que vuelvan.
+  const sizeChanged = await setPageSize(page, 12)
+  await humanDelay(1500, 2500)
+  if (sizeChanged) {
+    try {
+      await page.waitForSelector('.ui-datagrid-column', { timeout: TIMEOUT })
+    } catch (err) {
+      logger.warn('Sin tarjetas tras cambiar tama�o de p�gina; recargando una vez', { error: err.message })
+      await withRetry(async () => {
+        await page.goto(REMAJU_URL, { waitUntil: 'networkidle', timeout: 60000 })
+      }, { label: 'reload REMAJU tras page-size', attempts: 2 })
+      await page.waitForSelector('.ui-datagrid-column', { timeout: TIMEOUT })
+      await humanDelay(1500, 2500)
+    }
+  } else {
+    await page.waitForSelector('.ui-datagrid-column', { timeout: TIMEOUT }).catch(() => {})
+  }
 
   const total = await getTotalRecords(page)
-  logger.info('Página cargada', { totalRecords: total })
+  logger.info('P�gina cargada', { totalRecords: total, pageSizeSet: sizeChanged })
 
   // ── LOOP DE PAGINACIÓN ─────────────────────────────────────
   let stopEarly    = false
@@ -95,15 +111,25 @@ async function navigateAndScrape (page, filters = {}, knownIds = new Set()) {
 
 async function setPageSize (page, size) {
   try {
-    // Selector confirmado por diagnóstico: el select de filas por página
+    // Selector confirmado por diagn�stico: el select de filas por p�gina
     const sel = 'select[name="formBuscarRemateExterno:listaRemate_rppDD"]'
     const el  = await page.$(sel)
-    if (!el) { logger.warn('No se encontró selector de tamaño de página'); return }
+    if (!el) {
+      logger.warn('No se encontr� selector de tama�o de p�gina')
+      return false
+    }
+    const before = await page.$eval(sel, s => s.value).catch(() => null)
+    if (String(before) === String(size)) {
+      logger.info(`P�gina ya estaba en ${size} items`)
+      return false
+    }
     await el.selectOption(String(size))
     await page.waitForLoadState('networkidle', { timeout: TIMEOUT }).catch(() => {})
-    logger.info(`Página configurada a ${size} items`)
+    logger.info(`P�gina configurada a ${size} items`, { before })
+    return true
   } catch (err) {
-    logger.warn('Error configurando tamaño de página', { error: err.message })
+    logger.warn('Error configurando tama�o de p�gina', { error: err.message })
+    return false
   }
 }
 
