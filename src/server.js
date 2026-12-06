@@ -443,9 +443,13 @@ async function runScraping (runId, source, filters, mode) {
       record.exchange_rate  = rateData.usd_to_pen
       record.price_usd_tier = record.price_usd ? determineTier(record.price_usd) : null
 
-      // Solo guardar propiedades de Lima
-      if (record.location_department && !record.location_department.includes('LIMA') &&
-          !record.location_department.includes('CALLAO')) continue
+      // Solo guardar propiedades de Lima/Callao.
+      // location_department lo define el normalizador solo cuando detecta Lima/Callao
+      // (por distrito conocido o por "LIMA"/"CALLAO" en location_raw). Si viene null,
+      // no se puede confirmar que sea de Lima y se descarta para no contaminar la BD.
+      const dept = String(record.location_department || '').toUpperCase()
+      const isLima = dept.includes('LIMA') || dept.includes('CALLAO')
+      if (!isLima) continue
 
       // Guardar en DB
       const existing = db4.prepare('SELECT id, price_usd FROM auctions WHERE id = ?').get(record.id)

@@ -30,22 +30,41 @@ function detectPropertyType (text) {
   return 'otro'
 }
 
-function detectLimaDistrict (text) {
-  if (!text) return null
-  const upper = text.toUpperCase()
-  if (upper.includes('LIMA')) return 'LIMA'
+function detectLimaDistrict (record) {
+  const locRaw = (record.location_raw || '').toUpperCase().trim()
+  const source = locRaw || ''
+  if (!source) return null
+
+  // Match distrito específico primero (más útil que "LIMA" genérico).
   for (const d of LIMA_DISTRICTS) {
-    if (upper.includes(d)) return d
+    if (d === 'LIMA' || d === 'LIMA CERCADO' || d === 'CERCADO DE LIMA') continue
+    if (source.includes(d)) return d
   }
+  if (source.includes('LIMA') || source.includes('CERCADO DE LIMA')) return 'LIMA'
   return null
 }
 
 function isLimaProperty (record) {
-  // Only use location_raw — descriptions mention "Lima" for legal references (Zona Registral, SUNARP)
-  // which causes false positives for properties physically outside Lima
-  const locRaw = (record.location_raw || '').toUpperCase()
-  if (locRaw.includes('LIMA') || locRaw.includes('CALLAO')) return true
-  return LIMA_DISTRICTS.some(d => locRaw.includes(d))
+  const locRaw = (record.location_raw || '').toUpperCase().trim()
+
+  if (locRaw) {
+    if (locRaw.includes('LIMA') || locRaw.includes('CALLAO')) return true
+    if (LIMA_DISTRICTS.some(d => locRaw.includes(d))) return true
+    // location_raw existe pero no es Lima/Callao (ej. AYACUCHO, TRUJILLO).
+    return false
+  }
+
+  // Sin location_raw: usar la descripción solo con distritos conocidos o CALLAO.
+  // NO usar la palabra suelta "LIMA": aparece en boilerplate legal
+  // ("ZONA REGISTRAL DE LIMA", "SUNARP LIMA") y genera falsos positivos.
+  const text = `${record.description || ''} ${record.raw_text || ''}`.toUpperCase()
+  if (/\bCALLAO\b/.test(text)) return true
+  return LIMA_DISTRICTS.some(d => {
+    if (!d || d.length < 4) return false
+    if (d === 'LIMA' || d === 'LIMA CERCADO' || d === 'CERCADO DE LIMA') return false
+    const re = new RegExp(`\\b${d.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`)
+    return re.test(text)
+  })
 }
 
 function extractAreaM2 (text) {
@@ -77,7 +96,7 @@ function normalizeRecord (raw, source = 'remaju') {
     const now       = new Date().toISOString()
     const allText   = raw.raw_text || raw.description || ''
     const propType  = detectPropertyType(allText)
-    const district  = detectLimaDistrict(raw.location_raw || allText)
+    const district  = detectLimaDistrict(raw)
     const areaM2    = extractAreaM2(allText)
 
     // Usar remate_num como external_id — es el identificador oficial del portal
