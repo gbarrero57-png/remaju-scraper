@@ -52,7 +52,7 @@ async function extractPage (page) {
       const isLima = /\bLIMA\b/.test(text.toUpperCase()) ||
                      /CARABAYLLO|MIRAFLORES|SAN ISIDRO|SURCO|BARRANCO|CHORRILLOS|LA MOLINA|SAN BORJA|MAGDALENA|PUEBLO LIBRE|JESUS MARIA|LINCE|BREÑA|RIMAC|EL AGUSTINO|ATE |LURIGANCHO|COMAS|INDEPENDENCIA|LOS OLIVOS|SAN MARTIN DE PORRES|VILLA EL SALVADOR|VILLA MARIA|LA VICTORIA|SAN MIGUEL|LURIN|PACHACAMAC|ANCON|PUNTA HERMOSA|PUNTA NEGRA|SANTA ROSA|SANTA MARIA DEL MAR|PUCUSANA|CALLAO|BELLAVISTA|VENTANILLA|LA PERLA|CARMEN DE LA LEGUA/.test(text.toUpperCase())
 
-      // ID estable: usar n�mero oficial; si falta, hash de contenido (NO usar idx, es inestable).
+      // ID estable: usar número oficial; si falta, hash de contenido (NO usar idx, es inestable).
       let externalId = remateNum ? `REMATE-${remateNum}` : null
       if (!externalId) {
         const base = [auctionDate || '', currency || '', priceAmount ?? '', locationRaw || '', (description || '').slice(0, 120)]

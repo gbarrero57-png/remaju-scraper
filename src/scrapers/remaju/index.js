@@ -21,7 +21,7 @@ class RemajuScraper {
     try {
       const { records, pagesScraped, totalRecords } = await navigateAndScrape(page, filters, knownIds)
 
-      // Normalizar todos los registros (contar motivos de descarte para diagnóstico)
+      // Normalizar todos los registros (contar motivos de descarte para diagnÃ³stico)
       const dropReasons = { no_price: 0, normalize_error: 0, no_remate_num: 0 }
       const normalized = []
       for (const r of records) {

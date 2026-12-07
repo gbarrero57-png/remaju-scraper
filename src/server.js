@@ -20,6 +20,19 @@ const PORT = process.env.PORT || 3001
 
 app.use(express.json())
 
+// IP pública de salida. Solo se consulta cuando el portal bloquea la IP,
+// para dejar constancia en el aviso al admin.
+async function getOutboundIp () {
+  try {
+    const res = await fetch('https://api.ipify.org/?format=json', { signal: AbortSignal.timeout(5000) })
+    if (!res.ok) return null
+    const data = await res.json()
+    return data?.ip || null
+  } catch {
+    return null
+  }
+}
+
 // Iniciar proxy bridge ANTES de aceptar requests
 const { startProxyBridge } = require('./proxy/bridge')
 startProxyBridge()
@@ -222,7 +235,9 @@ app.get('/diagnose', async (req, res) => {
       selectCount: document.querySelectorAll('select').length,
     }))
     await context.close()
-    res.json({ ok: true, outbound_ip: outboundIp, proxy_configured: !!process.env.PROXY_SERVER, ...info })
+    const { isChallenge } = require('./scrapers/remaju/challenge')
+    const blocked = isChallenge(info)
+    res.json({ ok: true, blocked, outbound_ip: outboundIp, proxy_configured: !!process.env.PROXY_SERVER, ...info })
   } catch (err) {
     if (context) await context.close().catch(() => {})
     res.status(500).json({ ok: false, error: err.message })
@@ -539,17 +554,33 @@ async function runScraping (runId, source, filters, mode) {
     })
 
   } catch (err) {
-    logger.error('Error en run de scraping', { runId, error: err.message, stack: err.stack })
+    const blockedByPortal = err.code === 'RADWARE_BLOCK'
+    const outboundIp      = blockedByPortal ? await getOutboundIp() : null
+    const errorMessage    = blockedByPortal
+      ? `[RADWARE_BLOCK] ${outboundIp ? `IP ${outboundIp} - ` : ''}${err.message}`
+      : err.message
+
+    logger.error('Error en run de scraping', {
+      runId,
+      code: err.code || null,
+      error: err.message,
+      stack: err.stack
+    })
 
     const db6 = getDb()
     db6.prepare(`
       UPDATE scraping_runs SET status = 'failed', error_message = ?, completed_at = ?
       WHERE id = ?
-    `).run(err.message, new Date().toISOString(), runId)
+    `).run(errorMessage, new Date().toISOString(), runId)
     db6.close()
 
-    await notifyAdminRun({ status: 'failed', runId, error: err.message })
-      .catch(e => logger.warn('No se pudo avisar al admin del fallo', { error: e.message }))
+    await notifyAdminRun({
+      status: 'failed',
+      runId,
+      error: errorMessage,
+      reason: blockedByPortal ? 'radware' : 'error',
+      ip: outboundIp
+    }).catch(e => logger.warn('No se pudo avisar al admin del fallo', { error: e.message }))
   } finally {
     isRunning = false
   }

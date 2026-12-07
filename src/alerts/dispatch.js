@@ -231,7 +231,7 @@ async function dispatchAlerts (auctions, { runId } = {}) {
   return { alertsSent, usersNotified }
 }
 
-async function notifyAdminRun ({ status, runId, stats = {}, dispatch = {}, error = null }) {
+async function notifyAdminRun ({ status, runId, stats = {}, dispatch = {}, error = null, reason = 'error', ip = null }) {
   if (!BOT_TOKEN || !ADMIN_CHAT) return false
 
   const lines = []
@@ -244,6 +244,13 @@ async function notifyAdminRun ({ status, runId, stats = {}, dispatch = {}, error
     lines.push(`🎯 Bajo filtro: <b>${stats.qualifying ?? 0}</b>`)
     lines.push(`📨 Alertas: <b>${dispatch.alertsSent ?? 0}</b> a <b>${dispatch.usersNotified ?? 0}</b> usuario(s)`)
     if (stats.durationMs) lines.push(`⏱ ${Math.round(stats.durationMs / 60000)} min`)
+  } else if (reason === 'radware') {
+    lines.push('🛡️ <b>REMAJU — El portal bloqueó la IP del servidor</b>', '')
+    if (ip) lines.push(`🌐 IP de salida: <code>${html(ip)}</code>`)
+    lines.push('Radware (bot manager) exige captcha a esta IP, por eso no se pudo leer la tabla de remates.')
+    lines.push('El portal está en línea; no se guardó ni se envió nada. Se reintentará en la próxima corrida.')
+    lines.push('')
+    lines.push(`Detalle: <code>${html(String(error || '')).slice(0, 200)}</code>`)
   } else {
     lines.push('⚠️ <b>REMAJU — Scraping falló</b>', '')
     lines.push(`❌ ${html(String(error || 'Error desconocido')).slice(0, 300)}`)
