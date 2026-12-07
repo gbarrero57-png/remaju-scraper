@@ -1,4 +1,4 @@
-require('dotenv').config()
+﻿require('dotenv').config()
 
 const express        = require('express')
 const { v4: uuidv4 } = require('uuid')
@@ -26,12 +26,12 @@ startProxyBridge()
   .then(url => url && logger.info('Proxy bridge listo', { url }))
   .catch(err => logger.warn('Proxy bridge error', { error: err.message }))
 
-// ── Estado del scraper ─────────────────────────────────
+// â”€â”€ Estado del scraper â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 let isRunning = false
 let lastRun   = null
 
-// ── GET /health ────────────────────────────────────────
-// Ligero a propósito: no lanza Chromium (lo usa el healthcheck del hosting).
+// â”€â”€ GET /health â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Ligero a propÃ³sito: no lanza Chromium (lo usa el healthcheck del hosting).
 app.get('/health', (req, res) => {
   res.json({
     status:      'ok',
@@ -42,7 +42,7 @@ app.get('/health', (req, res) => {
   })
 })
 
-// ── POST /scrape ───────────────────────────────────────
+// â”€â”€ POST /scrape â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 app.post('/scrape', async (req, res) => {
   if (isRunning) {
     return res.status(429).json({ error: 'Scraping ya en progreso', is_running: true })
@@ -66,8 +66,8 @@ app.post('/scrape', async (req, res) => {
   })
 })
 
-// ── GET /results/:runId ────────────────────────────────
-// n8n puede hacer polling aquí mientras espera
+// â”€â”€ GET /results/:runId â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// n8n puede hacer polling aquÃ­ mientras espera
 app.get('/results/:runId', (req, res) => {
   try {
     const db  = getDb()
@@ -80,7 +80,7 @@ app.get('/results/:runId', (req, res) => {
       return res.json({ status: 'running', run_id: req.params.runId })
     }
 
-    // Run completado — devolver los nuevos registros
+    // Run completado â€” devolver los nuevos registros
     const db2  = getDb()
     const rows = db2.prepare(
       `SELECT * FROM auctions WHERE created_at >= ? AND source = ? ORDER BY price_usd ASC`
@@ -93,12 +93,12 @@ app.get('/results/:runId', (req, res) => {
   }
 })
 
-// ── GET /auctions ──────────────────────────────────────
+// â”€â”€ GET /auctions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 app.get('/auctions', (req, res) => {
   try {
     const {
-      max_price_usd = 90000,
-      department    = 'LIMA',
+    max_price_usd = null,
+    department    = '',
       alerted       = null,
       limit         = 50
     } = req.query
@@ -120,7 +120,7 @@ app.get('/auctions', (req, res) => {
   }
 })
 
-// ── GET /proxy-test ────────────────────────────────────
+// â”€â”€ GET /proxy-test â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 app.get('/proxy-test', async (req, res) => {
   const axios = require('axios')
   const results = {}
@@ -159,7 +159,7 @@ app.get('/proxy-test', async (req, res) => {
   res.json(results)
 })
 
-// ── GET /bridge-test ───────────────────────────────────
+// â”€â”€ GET /bridge-test â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 app.get('/bridge-test', async (req, res) => {
   const axios = require('axios')
   const bridgePort = parseInt(process.env.PROXY_BRIDGE_PORT) || 8877
@@ -175,7 +175,7 @@ app.get('/bridge-test', async (req, res) => {
   }
 })
 
-// ── GET /socks-test ───────────────────────────────────
+// â”€â”€ GET /socks-test â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 app.get('/socks-test', async (req, res) => {
   const { testSocksConnect } = require('./proxy/bridge')
   const results = {}
@@ -198,7 +198,7 @@ app.get('/socks-test', async (req, res) => {
   res.json(results)
 })
 
-// ── GET /diagnose ──────────────────────────────────────
+// â”€â”€ GET /diagnose â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 app.get('/diagnose', async (req, res) => {
   const { getBrowser, newContext } = require('./browser/manager')
   let browser, context, page
@@ -229,7 +229,7 @@ app.get('/diagnose', async (req, res) => {
   }
 })
 
-// ── GET /inspect-cards ────────────────────────────────
+// â”€â”€ GET /inspect-cards â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Extrae HTML crudo del primer card para analizar estructura de links
 app.get('/inspect-cards', async (req, res) => {
   const { getBrowser, newContext } = require('./browser/manager')
@@ -260,11 +260,11 @@ app.get('/inspect-cards', async (req, res) => {
   }
 })
 
-// ── GET /goto/:remateNum ───────────────────────────────
-// Auto-copia el número de remate y redirige a REMAJU
+// â”€â”€ GET /goto/:remateNum â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Auto-copia el nÃºmero de remate y redirige a REMAJU
 app.get('/goto/:remateNum', (req, res) => {
   const num = String(req.params.remateNum).replace(/[^0-9]/g, '')
-  if (!num) return res.status(400).send('Número inválido')
+  if (!num) return res.status(400).send('NÃºmero invÃ¡lido')
 
   const remajuUrl = 'https://remaju.pj.gob.pe/remaju/pages/publico/remateExterno.xhtml'
 
@@ -274,7 +274,7 @@ app.get('/goto/:remateNum', (req, res) => {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Remate Nº ${num} — REMAJU</title>
+<title>Remate NÂº ${num} â€” REMAJU</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#0f172a;color:#f1f5f9;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px}
@@ -294,12 +294,12 @@ app.get('/goto/:remateNum', (req, res) => {
 </head>
 <body>
 <div class="card">
-  <div class="logo">🏛️</div>
+  <div class="logo">ðŸ›ï¸</div>
   <h1>REMATE JUDICIAL</h1>
   <div class="num">${num}</div>
-  <div class="label">Número de remate</div>
+  <div class="label">NÃºmero de remate</div>
   <a href="${remajuUrl}" class="btn btn-primary" id="btnOpen" target="_blank">Abrir REMAJU</a>
-  <button class="btn btn-copy" id="btnCopy" onclick="copyNum()">Copiar número</button>
+  <button class="btn btn-copy" id="btnCopy" onclick="copyNum()">Copiar nÃºmero</button>
   <div class="status" id="status"></div>
   <div class="countdown" id="countdown"></div>
 </div>
@@ -310,8 +310,8 @@ app.get('/goto/:remateNum', (req, res) => {
   function copyNum () {
     if (navigator.clipboard) {
       navigator.clipboard.writeText(NUM).then(function() {
-        document.getElementById('status').textContent = '✓ Número copiado al portapapeles'
-        document.getElementById('btnCopy').textContent = '✓ Copiado'
+        document.getElementById('status').textContent = 'âœ“ NÃºmero copiado al portapapeles'
+        document.getElementById('btnCopy').textContent = 'âœ“ Copiado'
       }).catch(fallbackCopy)
     } else { fallbackCopy() }
   }
@@ -320,7 +320,7 @@ app.get('/goto/:remateNum', (req, res) => {
     var ta = document.createElement('textarea')
     ta.value = NUM; ta.style.position = 'fixed'; ta.style.opacity = '0'
     document.body.appendChild(ta); ta.select()
-    try { document.execCommand('copy'); document.getElementById('status').textContent = '✓ Número copiado' } catch(e) {}
+    try { document.execCommand('copy'); document.getElementById('status').textContent = 'âœ“ NÃºmero copiado' } catch(e) {}
     document.body.removeChild(ta)
   }
 
@@ -347,8 +347,8 @@ app.get('/goto/:remateNum', (req, res) => {
 </html>`)
 })
 
-// ── GET /diagnose-direct ───────────────────────────────
-// Igual que /diagnose pero SIN proxy (conexión directa desde VPS)
+// â”€â”€ GET /diagnose-direct â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Igual que /diagnose pero SIN proxy (conexiÃ³n directa desde VPS)
 app.get('/diagnose-direct', async (req, res) => {
   const { getBrowser } = require('./browser/manager')
   const { chromium } = require('playwright-extra')
@@ -385,7 +385,7 @@ app.get('/diagnose-direct', async (req, res) => {
   }
 })
 
-// ── Función principal de scraping ─────────────────────
+// â”€â”€ FunciÃ³n principal de scraping â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 async function runScraping (runId, source, filters, mode) {
   const startedAt = new Date().toISOString()
   const db        = getDb()
@@ -398,7 +398,7 @@ async function runScraping (runId, source, filters, mode) {
   db.close()
 
   try {
-    // 1. Obtener tipo de cambio del día
+    // 1. Obtener tipo de cambio del dÃ­a
     const rateData = await getExchangeRate()
     logger.info('Tipo de cambio obtenido', rateData)
 
@@ -431,25 +431,22 @@ async function runScraping (runId, source, filters, mode) {
     let updatedCount = 0
     let qualifying   = 0
     const newAuctions = []
-    const MAX_PRICE  = filters.max_price_usd || 90000
+    // "qualifying" es solo referencia (no limita guardado/dispatch).
+    const MAX_PRICE  = Number(process.env.QUALIFYING_MAX_USD || 90000)
 
     const db4 = getDb()
 
     for (const record of result.data) {
-      // Completar conversión de moneda
+      // Completar conversiÃ³n de moneda
       if (record.currency_original === 'PEN' && record.price_usd === null) {
         record.price_usd = convertToUsd(record.price_original, rateData.usd_to_pen)
       }
       record.exchange_rate  = rateData.usd_to_pen
       record.price_usd_tier = record.price_usd ? determineTier(record.price_usd) : null
 
-      // Solo guardar propiedades de Lima/Callao.
-      // location_department lo define el normalizador solo cuando detecta Lima/Callao
-      // (por distrito conocido o por "LIMA"/"CALLAO" en location_raw). Si viene null,
-      // no se puede confirmar que sea de Lima y se descarta para no contaminar la BD.
+      // Guardar todos los remates (todas las provincias). El limite/filtrado
+      // se aplica por usuario (filtros/alertas/dashboard), no en el scraper.
       const dept = String(record.location_department || '').toUpperCase()
-      const isLima = dept.includes('LIMA') || dept.includes('CALLAO')
-      if (!isLima) continue
 
       // Guardar en DB
       const existing = db4.prepare('SELECT id, price_usd FROM auctions WHERE id = ?').get(record.id)
@@ -478,7 +475,7 @@ async function runScraping (runId, source, filters, mode) {
           newAuctions.push(record)
         }
       } else {
-        // Actualizar last_seen y precio si cambió
+        // Actualizar last_seen y precio si cambiÃ³
         if (Math.abs((existing.price_usd || 0) - (record.price_usd || 0)) > 100) {
           const history = JSON.parse(
             db4.prepare('SELECT price_history FROM auctions WHERE id = ?').get(record.id)?.price_history || '[]'
@@ -501,7 +498,7 @@ async function runScraping (runId, source, filters, mode) {
     }
     db4.close()
 
-    // 5. Cerrar run con éxito
+    // 5. Cerrar run con Ã©xito
     const durationMs = Date.now() - new Date(startedAt).getTime()
     const db5 = getDb()
     db5.prepare(`
@@ -558,7 +555,7 @@ async function runScraping (runId, source, filters, mode) {
   }
 }
 
-// ── Graceful shutdown ──────────────────────────────────
+// â”€â”€ Graceful shutdown â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 process.on('SIGTERM', async () => {
   logger.info('Cerrando servidor...')
   await closeBrowser()
@@ -569,7 +566,7 @@ app.listen(PORT, () => {
   logger.info(`Scraper API corriendo en puerto ${PORT}`)
 })
 
-// ── Bot Telegram SaaS ──────────────────────────────────
+// â”€â”€ Bot Telegram SaaS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const bot = createBot()
 if (bot) {
   logger.info('Iniciando bot Telegram SaaS...')

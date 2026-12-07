@@ -114,8 +114,20 @@ function normalizeRecord (raw, source = 'remaju') {
       description:         (raw.description || allText).substring(0, 600),
       property_type:       propType,
       property_type_raw:   null,
-      location_department: isLimaProperty(raw) ? 'LIMA' : null,
-      location_province:   isLimaProperty(raw) ? 'LIMA' : null,
+      location_department: (() => {
+        if (isLimaProperty(raw)) {
+          const txt = normalize((raw.location_raw||'')+' '+(raw.raw_text||'')+' '+(raw.description||''));
+          if (txt.includes('CALLAO') || detectLimaDistrict(raw) === 'CALLAO') return 'CALLAO';
+          return 'LIMA';
+        }
+        const loc = normalize(raw.location_raw || '');
+        const DEPS = ['AMAZONAS','ANCASH','APURIMAC','AREQUIPA','AYACUCHO','CAJAMARCA','CUSCO','HUANCAVELICA','HUANUCO','ICA','JUNIN','LA LIBERTAD','LAMBAYEQUE','LORETO','MADRE DE DIOS','MOQUEGUA','PASCO','PIURA','PUNO','SAN MARTIN','TACNA','TUMBES','UCAYALI'];
+        for (const dep of DEPS) { if (loc === dep || loc.includes(dep)) return dep; }
+        const all = normalize((raw.raw_text||'')+' '+(raw.description||''));
+        for (const dep of DEPS) { const re = new RegExp('\\b'+dep.replace(/ /g,'\\s+')+'\\b'); if (re.test(all)) return dep; }
+        return null;
+      })(),
+      location_province:   isLimaProperty(raw) ? (normalize((raw.location_raw||'')+' '+(raw.raw_text||'')).includes('CALLAO') ? 'CALLAO' : 'LIMA') : null,
       location_district:   district,
       location_raw:        raw.location_raw || null,
       area_m2:             areaM2,

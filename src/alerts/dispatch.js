@@ -112,7 +112,7 @@ function phaseLabel (phase) {
 
 function formatAuction (auction) {
   const lines = [
-    `${TIER_LABEL[auction.price_usd_tier] || '🟢 Remate'} — <b>Remate en Lima</b>`,
+    `${TIER_LABEL[auction.price_usd_tier] || '🟢 Remate'} — <b>Remate judicial${auction.location_department ? ' en ' + html(auction.location_department) : ''}</b>`,
     `💰 <b>$${Math.round(auction.price_usd).toLocaleString('en-US')} USD</b>`,
     `📍 ${html(auction.location_district || auction.location_department || 'Lima')}`,
     `${TYPE_LABEL[auction.property_type] || '🏗️ Inmueble'}${phaseLabel(auction.auction_phase) ? ' · ' + html(phaseLabel(auction.auction_phase)) : ''}`,
