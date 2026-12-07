@@ -55,6 +55,21 @@ sudo crontab -e          # ajustar horario
 sudo crontab -l          # ver actual
 ```
 
+### Bloqueo de Radware (bot manager)
+
+Si el portal responde `Radware Captcha Page` o redirige a `validate.perfdrive.com`,
+el portal está en línea pero marcó la IP de salida (hoy `13.184.51.99`).
+
+```bash
+curl -s http://127.0.0.1:3001/diagnose   # "blocked": true, "title": "Radware Captcha Page"
+```
+
+La corrida falla en segundos con `[RADWARE_BLOCK]` (no espera el timeout del selector)
+y el admin recibe un aviso específico con la IP de salida. Para bajar la huella:
+`SCRAPER_MAX_PAGES` (default 120), `SCRAPER_PAGE_DELAY_MIN_MS` / `SCRAPER_PAGE_DELAY_MAX_MS`
+(default 4000/7000). Si el bloqueo persiste, configurar `PROXY_*` (residencial) y
+validar con `/proxy-test` antes de `/scrape`.
+
 ### Backup de Postgres (usuarios, filtros, suscripciones)
 
 ```bash
@@ -80,6 +95,8 @@ ssh -i ~/.ssh/remaju-scraper ubuntu@13.184.51.99 \
 `DATABASE_URL` (rol `remaju_app`, host interno `postgres`), `AUTH_JWT_SECRET`,
 `ADMIN_TELEGRAM_TOKEN`, `ADMIN_TELEGRAM_CHAT_ID`, `DOMAIN`.
 `PROXY_*` es opcional: sin ellas el scraper sale directo (hoy Radware bloquea la IP de AWS).
+`SCRAPER_MAX_PAGES=120` y `SCRAPER_PAGE_DELAY_MIN_MS` / `SCRAPER_PAGE_DELAY_MAX_MS`
+(4000/7000) limitan el volumen y el ritmo del scraping.
 
 ### Variables en Vercel (dashboard)
 
