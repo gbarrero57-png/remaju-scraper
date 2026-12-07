@@ -89,6 +89,10 @@ function makeId (source, externalId) {
     .substring(0, 32)
 }
 
+function normalize (s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+}
+
 function normalizeRecord (raw, source = 'remaju') {
   try {
     if (!raw.price_original || isNaN(raw.price_original)) return null
